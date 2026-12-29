@@ -2,6 +2,18 @@
 
 Typed synchronous events for Node.js, Bun, Deno and browsers. The core has no runtime dependencies.
 
+## Install
+
+```sh
+npm install @codemonument/event-bus-core@^2
+# or
+bun add @codemonument/event-bus-core@^2
+# or
+deno add jsr:@codemonument/event-bus-core@^2
+```
+
+## Usage
+
 ```ts
 import { BusEvent, EventBus } from "@codemonument/event-bus-core";
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0
+
+### Major Changes
+
+- fdafeac: Use EventBus with on(), once() and subscribe() for synchronous FIFO dispatch.
+  The core no longer exports EventBusRxJS or depends on RxJS. Replace on$(Type).subscribe(fn)
+  with on(Type, fn) and call the returned cleanup function. Use toAsyncIterable(bus)
+  for async iteration. Add createChannel() and toReadableStream() for native push sources.
+
 ## 1.3.1 - 2026-12-29
 
 - Clarify how class-based filtering and raw event streams work.

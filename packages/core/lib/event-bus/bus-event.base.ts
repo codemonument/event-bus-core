@@ -23,7 +23,7 @@ export type EventualPayload<P> = P extends void ? void : P;
  * class EventWithoutPayload extends BusEvent<void> {}
  *
  * CAUTION: If you define two Events with no payload, the typings are not enough to distinguish between them
- *          for defining TAllowedEvents on EventBusRxJS.
+ *          for defining TAllowedEvents on EventBus.
  *          You need to use a brand to allow TS to distinguish between them.
  *
  * @example
@@ -34,7 +34,7 @@ export type EventualPayload<P> = P extends void ? void : P;
  * const event = new MyEvent();
  * const otherEvent = new MyOtherEvent();
  *
- * const ebus = new EventBusRxJS<MyEvent>();
+ * const ebus = new EventBus<MyEvent>();
  * ebus.emit(otherEvent); // this should not be allowed, since MyEvent and MyOtherEvent are not the same type,
  *                           but TS treats them as the same type here, because they both extend BusEvent<void>
  *
@@ -46,7 +46,7 @@ export type EventualPayload<P> = P extends void ? void : P;
  * const event = new MyEvent();
  * const otherEvent = new MyOtherEvent();
  *
- * const ebus = new EventBusRxJS<MyEvent>();
+ * const ebus = new EventBus<MyEvent>();
  * ebus.emit(otherEvent); // this should now be allowed, since MyEvent and MyOtherEvent are now different types
  * ```
  */

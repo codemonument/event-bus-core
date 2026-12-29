@@ -2,6 +2,18 @@
 
 Install alongside `@codemonument/event-bus-core` 2.x and RxJS 7.8.1 or later in 7.x.
 
+## Install
+
+```sh
+npm install @codemonument/event-bus-core@^2 @codemonument/event-bus-rxjs@^1 rxjs@^7.8.1
+# or
+bun add @codemonument/event-bus-core@^2 @codemonument/event-bus-rxjs@^1 rxjs@^7.8.1
+# or
+deno add jsr:@codemonument/event-bus-core@^2 jsr:@codemonument/event-bus-rxjs@^1 npm:rxjs@^7.8.1
+```
+
+## Usage
+
 ```ts
 import { BusEvent, createChannel, EventBus } from "@codemonument/event-bus-core";
 import { toObservable, withRxJS } from "@codemonument/event-bus-rxjs";

@@ -15,16 +15,16 @@
     },
     "packages/core": {
       "name": "@codemonument/event-bus-core",
-      "version": "1.3.1",
+      "version": "2.0.0",
     },
     "packages/rxjs": {
       "name": "@codemonument/event-bus-rxjs",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "devDependencies": {
         "@codemonument/event-bus-core": "workspace:*",
       },
       "peerDependencies": {
-        "@codemonument/event-bus-core": "^1.3.1",
+        "@codemonument/event-bus-core": "^2.0.0",
         "rxjs": "^7.8.1",
       },
     },

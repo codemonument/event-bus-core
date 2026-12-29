@@ -1,6 +1,6 @@
 # Migrating from 1.x to Core 2
 
-The examples use the upcoming packages. In this repository, run
+For the native API, install `@codemonument/event-bus-core@^2`. In this repository, run
 `bun install --frozen-lockfile` and `bun run test:playground` to exercise local builds.
 
 ## Choose a migration path
