@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 - 2026-12-29
+
+- Clarify how class-based filtering and raw event streams work.
+- Expand regression coverage for event delivery, subscription cleanup and type safety.
+- Verify the packed npm module and its declarations in CI.
+
 ## 1.3.0 - 2026-12-29
 
 - Replace async-iterator-from-rx to preserve bursts while async consumers are busy.
