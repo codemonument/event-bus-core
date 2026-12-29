@@ -1,11 +1,21 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-const pkg = JSON.parse(await readFile("packages/core/package.json", "utf8"));
-const jsr = JSON.parse(await readFile("packages/core/jsr.json", "utf8"));
+for (const [dir, config] of [
+  ["core", "jsr.json"],
+  ["rxjs", "deno.json"],
+]) {
+  const path = `packages/${dir}/`;
+  const pkg = JSON.parse(await readFile(path + "package.json", "utf8"));
+  const jsr = JSON.parse(await readFile(path + config, "utf8"));
 
-if (pkg.name !== jsr.name || !pkg.version) {
-  throw new Error("Expected matching package names and a package.json version");
+  if (pkg.name !== jsr.name || !pkg.version) {
+    throw new Error(`Expected matching package names and a package.json version in ${path}`);
+  }
+  jsr.version = pkg.version;
+  if (dir === "rxjs") {
+    const core = "@codemonument/event-bus-core";
+    jsr.imports[core] = `jsr:${core}@${pkg.peerDependencies[core]}`;
+    jsr.imports.rxjs = `npm:rxjs@${pkg.peerDependencies.rxjs}`;
+  }
+  await writeFile(path + config, JSON.stringify(jsr));
 }
-
-jsr.version = pkg.version;
-await writeFile("packages/core/jsr.json", JSON.stringify(jsr));

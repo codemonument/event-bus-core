@@ -2,7 +2,7 @@ name: Publish
 
 on:
   push:
-    tags: ["*"]
+    tags: ["[0-9]*", "rxjs-[0-9]*"]
 
 jobs:
   publish:
@@ -20,20 +20,16 @@ jobs:
         with:
           bun-version-file: package.json
       - name: Verify release versions
-        run: |
-          bun -e '
-            const version = require("./packages/core/package.json").version;
-            if (version !== require("./packages/core/jsr.json").version || version !== process.env.GITHUB_REF_NAME) {
-              throw new Error("Tag, package.json and jsr.json versions must match");
-            }'
+        id: release
+        run: node scripts/release-target.mjs >> "$GITHUB_OUTPUT"
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run test
       - run: bun run test:bundle
       - run: bun run check:package
       - run: npm publish --dry-run --access public
-        working-directory: packages/core
+        working-directory: packages/${{ steps.release.outputs.target }}
       - run: bunx jsr publish
-        working-directory: packages/core
+        working-directory: packages/${{ steps.release.outputs.target }}
       - run: npm publish --access public
-        working-directory: packages/core
+        working-directory: packages/${{ steps.release.outputs.target }}

@@ -1,3 +1,4 @@
+import { withRxJS, toObservable } from "../packages/rxjs/mod.ts";
 import { EventBusRxJS } from "../packages/rxjs/mod.ts";
 // Checked by tsc in bun run check. Invalid calls must never run under Vitest.
 import type { Observable } from "rxjs";
@@ -105,3 +106,13 @@ native.emit(new StringEvent("hello"));
 const nativeBranded = new EventBus<Started>();
 // @ts-expect-error The brand is required even for one-shot listeners.
 nativeBranded.once(Stopped, () => {});
+
+const adapted = withRxJS(native);
+expectTypeOf(adapted.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
+expectTypeOf(adapted.on$(EventWithPayload)).toEqualTypeOf<Observable<DemoPayload>>();
+expectTypeOf(adapted.eventStreamAsObservable()).toEqualTypeOf<Observable<Allowed>>();
+expectTypeOf(toObservable(native)).toEqualTypeOf<Observable<Allowed>>();
+// @ts-expect-error The adapter must preserve the bus's allowed event classes.
+adapted.on$(StringEvent);
+// @ts-expect-error Equal payloads do not override the brand.
+withRxJS(nativeBranded).on$(Stopped);

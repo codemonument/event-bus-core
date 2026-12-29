@@ -6,7 +6,10 @@
     "allowImportingTsExtensions": true,
     "strict": true,
     "noEmit": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": {
+      "@codemonument/event-bus-core": ["./packages/core/mod.ts"]
+    }
   },
   "include": ["packages", "example", "tests", "vite.config.ts"]
 }

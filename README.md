@@ -5,7 +5,7 @@ documented in [the RxJS guide](docs/v1.md).
 
 - [Core API and examples](packages/core/README.md) cover EventBus, Channel, async iteration and Web Streams.
 - [Benchmarks](benchmarks/README.md) compare native dispatch with the 1.3.1 baseline.
-- The RxJS workspace is private during migration. Keep existing RxJS consumers on 1.x until the adapter is released.
+- [RxJS adapter](packages/rxjs/README.md) provides observable views and the 1.x compatibility class. Both new packages are awaiting release.
 
 For callback consumers, replace `new EventBusRxJS()` with `new EventBus()`,
 `bus.on$(Type).subscribe(fn)` with `bus.on(Type, fn)`, and `sub.unsubscribe()` with
@@ -17,7 +17,7 @@ Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same chec
 
 - `bun run check` checks formatting, lint and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
 - `bun run test` runs the runtime tests with Vitest.
-- `bun run check:package` builds and packs the npm package, then compiles and runs a temporary Node.js consumer against the archive. This requires Bash, npm and tar.
+- `bun run check:package` builds and packs both npm packages, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
 
 Use `bun run start` for the example and `bun run build` for the ESM build and declarations.
 
@@ -33,14 +33,16 @@ that need no release can skip this step.
 
 ## Releases
 
-Keep npm Trusted Publishing configured for `publish.yml` in
-`codemonument/event-bus-core` and the repository linked on JSR.
+Configure npm Trusted Publishing for each package with the repository
+`codemonument/event-bus-core` and workflow `publish.yml`. Verify the JSR scope
+and repository link before publishing a new package.
 
-1. On a clean checkout of `main`, run `bun run changeset:status` to review pending bumps.
-2. Run `bun run changeset:version` to consume the changesets, update
-   `packages/core/package.json` and `CHANGELOG.md`, and sync `jsr.json`. Review the diff.
-3. Run the four CI checks above, then from `packages/core` run `npm pack --dry-run` and
-   `bunx jsr publish --dry-run`. Commit the release files and changeset deletions.
-4. Push the release commit and its matching version tag without a leading `v`.
-   The tag workflow verifies both manifests, then publishes TypeScript sources
-   to JSR and the compiled package to npm. Do not run `changeset publish`.
+1. Review `bun run changeset:status` on a clean main branch.
+2. Run `bun run changeset:version`. Review the changelogs, npm versions,
+   JSR manifests and peer ranges. The initial version step moves the adapter's
+   core peer from the local 1.3.1 workspace version to ^2.0.0.
+3. Run the four CI checks above. In each changed package directory run
+   `npm pack --dry-run` and `bunx jsr publish --dry-run`. Commit the release files.
+4. Push a bare version tag for Core (e.g. `2.0.0`). After its publish workflow
+   succeeds, push the adapter tag (e.g. `rxjs-1.0.0`) if it changed.
+   Each tag publishes only the selected package to JSR and npm.

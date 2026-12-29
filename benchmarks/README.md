@@ -5,6 +5,7 @@ with native TypeScript stripping for the measurement.
 
 ```sh
 bun install --frozen-lockfile
+bun run build
 node --expose-gc benchmarks/run.mjs
 ```
 

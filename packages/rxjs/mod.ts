@@ -1,103 +1,67 @@
-import type { Unsubscribe } from "../core/mod.ts";
-import { filter, map, type Observable, Subject } from "rxjs";
-import type {
-  AnyBusEvent,
-  BusEvent,
-  EventualPayload,
-  NewableBusEvent,
-  payloadOf,
-} from "../core/mod.ts";
-import { type AsyncIterableOptions, toAsyncIterable } from "../core/lib/adapters/async-iterable.ts";
+import { filter, map, Observable, Subject } from "rxjs";
+import {
+  type AnyBusEvent,
+  type AsyncIterableOptions,
+  type EventBus,
+  type Subscribable,
+  type Unsubscribe,
+  toAsyncIterable,
+} from "@codemonument/event-bus-core";
 
-/**
- * @type TAllowedEvents
- *   - The type of events that are allowed to be emitted on this event bus.
- *
- *   - Defaults to AnyBusEvent, which means BusEvent<unknown>.
- *     The Bus can then be subscribed with on$(~Any Class instance assignable to BusEvent<unknown>~)
- *
- *   - If you want to be more specific, you can use a union of BusEvent types, e.g.
- *     MyStringEvent extends BusEvent<string>{}
- *     MyNumberEvent extends BusEvent<number>{}
- *     MyPayloadEvent extends BusEvent<{
- *       name: string;
- *       age: number;
- *     }>{}
- *     new EventBusRxJS<MyStringEvent | MyNumberEvent | MyPayloadEvent>
- */
-export class EventBusRxJS<TAllowedEvents extends AnyBusEvent = AnyBusEvent> {
-  private eventStream: Subject<TAllowedEvents> = new Subject<TAllowedEvents>();
+/** One source registration per observer, disposed by RxJS on unsubscribe. */
+export function toObservable<T>(source: Subscribable<T>): Observable<T> {
+  return new Observable<T>((observer) => source.subscribe((value) => observer.next(value)));
+}
 
-  // --- PUBLIC FUNCTIONS ---
+type EventClass<E> = abstract new (...args: never[]) => E;
 
-  /**
-   * I filter the event stream to get only events of one type as observable
-   * @param typeFilter The event type to listen to
-   *        must extend from BusEvent<R>
-   *
-   * Note: These types do not be passed manually, they will be inferenced by TS
-   */
-  public on$<TBusEvent extends TAllowedEvents & BusEvent<payloadOf<TBusEvent>>>(
-    typeFilter: NewableBusEvent<TBusEvent>,
-  ): Observable<EventualPayload<payloadOf<TBusEvent>>> {
-    return this.eventStream.pipe(
-      // Filters all events on the event stream and returns only these, which map the typeFilter
-      filter((event: unknown): event is TBusEvent => {
-        return event instanceof typeFilter;
-      }),
-      // Maps the events to their payloads for easier consumption
-      // Note: The return type must be EventualPayload here
-      //       to not get `P | undefined` as return type of this map
-      map((event: TBusEvent) =>
-        event.payload !== undefined
-          ? event.payload
-          : (undefined as EventualPayload<payloadOf<TBusEvent>>),
-      ),
+export interface RxEventStreams<Allowed extends AnyBusEvent> {
+  on$<E extends Allowed>(type: EventClass<E>): Observable<E["payload"]>;
+  eventStreamAsObservable(): Observable<Allowed>;
+}
+
+/** A read-only view over the same bus. Dispatch still uses the bus's FIFO queue. */
+export function withRxJS<Allowed extends AnyBusEvent>(
+  bus: EventBus<Allowed>,
+): RxEventStreams<Allowed> {
+  return {
+    on$: (type) => new Observable((observer) => bus.on(type, (value) => observer.next(value))),
+    eventStreamAsObservable: () => toObservable(bus),
+  };
+}
+
+/** Compatibility with 1.x, including immediate nested emissions and RxJS error reporting. */
+export class EventBusRxJS<Allowed extends AnyBusEvent = AnyBusEvent>
+  implements RxEventStreams<Allowed>, Subscribable<Allowed>
+{
+  private readonly events = new Subject<Allowed>();
+
+  emit(event: Allowed): void {
+    this.events.next(event);
+  }
+
+  subscribe(listener: (event: Allowed) => void): Unsubscribe {
+    const subscription = this.events.subscribe(listener);
+    return () => subscription.unsubscribe();
+  }
+
+  on$<E extends Allowed>(type: EventClass<E>): Observable<E["payload"]> {
+    return this.events.pipe(
+      filter((event): event is E => event instanceof type),
+      map((event) => event.payload),
     );
   }
 
-  /**
-   * Pushes the given event onto the message bus.
-   *
-   * @param event
-   */
-  public emit(event: TAllowedEvents): void {
-    this.eventStream.next(event);
+  /** @deprecated Use eventStreamAsObservable() instead. */
+  get eventStream$(): Observable<Allowed> {
+    return this.eventStreamAsObservable();
   }
 
-  /**
-   * CAUTION: PLEASE BE SURE WHAT YOU DO WHEN YOU USE THIS!
-   *
-   * @returns The whole eventStream as rxjs observable.
-   * @deprecated Use eventStreamAsObservable() instead
-   */
-  public get eventStream$(): Observable<TAllowedEvents> {
-    return this.eventStream.asObservable();
+  eventStreamAsObservable(): Observable<Allowed> {
+    return this.events.asObservable();
   }
 
-  public eventStreamAsObservable(): Observable<TAllowedEvents> {
-    return this.eventStream.asObservable();
-  }
-
-  /**
-   * @returns The whole eventStream as async iterable.
-   * Each iterator subscribes independently and buffers up to 256 events by default.
-   *
-   * @example
-   * ```ts
-   * const asyncIterable = ebus.eventStreamAsAsyncIterable();
-   * for await (const event of asyncIterable) {
-   *   console.log(event);
-   * }
-   * ```
-   */
-  public eventStreamAsAsyncIterable(options?: AsyncIterableOptions): AsyncIterable<TAllowedEvents> {
-    return toAsyncIterable<TAllowedEvents>(this, options);
-  }
-
-  /** Subscribe to complete events using the same cleanup contract as EventBus. */
-  public subscribe(listener: (event: TAllowedEvents) => void): Unsubscribe {
-    const subscription = this.eventStream.subscribe(listener);
-    return () => subscription.unsubscribe();
+  eventStreamAsAsyncIterable(options?: AsyncIterableOptions): AsyncIterable<Allowed> {
+    return toAsyncIterable<Allowed>(this, options);
   }
 }

@@ -9,7 +9,11 @@ for (const name of [
   "createChannel",
   "toAsyncIterable",
   "toReadableStream",
+  "withRxJS",
+  "toObservable",
+  "EventBusRxJS",
 ]) {
+  const adapter = ["withRxJS", "toObservable", "EventBusRxJS"].includes(name);
   const entry = process.cwd() + "/consumer.mjs";
   const [{ output }] = await build({
     configFile: false,
@@ -19,7 +23,9 @@ for (const name of [
         name: "consumer",
         resolveId: (id) => (id === entry ? entry : null),
         load: (id) =>
-          id === entry ? `export { ${name} } from "./packages/core/dist/mod.mjs";` : null,
+          id === entry
+            ? `export { ${name} } from "./packages/${adapter ? "rxjs" : "core"}/dist/mod.mjs";`
+            : null,
       },
     ],
     build: {
@@ -32,7 +38,7 @@ for (const name of [
   assert.ok(chunks.some((chunk) => chunk.exports.includes(name)));
   assert.equal(
     modules.some((id) => id.includes("/rxjs/")),
-    false,
+    adapter,
   );
   console.log(name, gzipSync(chunks.map((chunk) => chunk.code).join("")).length, "bytes gzip");
 }
