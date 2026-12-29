@@ -1,258 +1,118 @@
-import {
-  BusEvent,
-  EventBusRxJS as EventBus,
-  type EventualPayload,
-  type payloadOf,
-} from "../mod.ts";
-import { describe, it, expect, expectTypeOf } from "vite-plus/test";
-import pDefer from "p-defer";
-import { type Observable, take, timeout, TimeoutError } from "rxjs";
+import { describe, expect, it } from "vite-plus/test";
+import { BusEvent, EventBusRxJS as EventBus } from "../mod.ts";
+import { EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
 
-import { type DemoPayload, EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
+describe("EventBus.on$", () => {
+  it("delivers each matching payload synchronously, including undefined for plain events", () => {
+    const bus = new EventBus<PlainEvent | EventWithPayload>();
+    const plain: void[] = [];
+    const named: unknown[] = [];
+    bus.on$(PlainEvent).subscribe((payload) => plain.push(payload));
+    bus.on$(EventWithPayload).subscribe((payload) => named.push(payload));
 
-// --- TESTS FOR EVENT BUS WITH ANY "BusEvent<unknown>" ALLOWED ---
-describe("EventBus", () => {
-  it("should instantiate EventBus", () => {
-    expect(new EventBus()).toBeDefined();
+    const payload = { name: "Bob" };
+    bus.emit(new PlainEvent());
+    bus.emit(new EventWithPayload(payload));
+
+    expect(plain).toStrictEqual([undefined]);
+    expect(named).toHaveLength(1);
+    expect(named[0]).toBe(payload);
   });
 
-  it("should have BusEvent<unknown> as default TAllowedEvents type", () => {
-    const ebus = new EventBus();
-    const eventStream = ebus.eventStreamAsObservable();
-    expectTypeOf(eventStream).toEqualTypeOf<Observable<BusEvent<unknown>>>();
+  it("preserves falsy payloads", () => {
+    class ValueEvent extends BusEvent<number | boolean | string | null> {}
+    const bus = new EventBus();
+    const received: unknown[] = [];
+    bus.on$(ValueEvent).subscribe((payload) => received.push(payload));
+
+    for (const value of [0, false, "", null]) bus.emit(new ValueEvent(value));
+
+    expect(received).toStrictEqual([0, false, "", null]);
   });
 
-  it("should send and receive (paramless) demo event", async () => {
-    const done = pDefer();
-    const ebus = new EventBus();
-    const demoEventInstance = new PlainEvent();
+  it("distinguishes unbranded classes with the same name and payload type", () => {
+    const First = class Update extends BusEvent<string> {};
+    const Second = class Update extends BusEvent<string> {};
+    const bus = new EventBus();
+    const first: string[] = [];
+    const second: string[] = [];
+    bus.on$(First).subscribe((value) => first.push(value));
+    bus.on$(Second).subscribe((value) => second.push(value));
 
-    const listener = ebus.on$(PlainEvent);
-    expectTypeOf(listener).toEqualTypeOf<Observable<void>>();
-    expectTypeOf(listener).toEqualTypeOf<Observable<EventualPayload<payloadOf<PlainEvent>>>>();
+    bus.emit(new First("a"));
+    bus.emit(new Second("b"));
+    bus.emit(new First("c"));
+    bus.emit(new Second("d"));
 
-    listener.pipe(take(1)).subscribe((received) => {
-      // Expect received event to be undefined, since this DemoEvent does not have a payload
-      // Note, that the return type of on$ is correctly typed to Observable<void> in this case!
-      expect(received).toEqual(undefined);
-      done.resolve();
-    });
-
-    ebus.emit(demoEventInstance);
-    await done.promise;
+    expect(first).toEqual(["a", "c"]);
+    expect(second).toEqual(["b", "d"]);
   });
 
-  it("should send and receive EventWithPayload", async () => {
-    const done = pDefer();
-    const ebus = new EventBus();
-    const payload: DemoPayload = { name: "Bob" };
-    const demoEventInstance = new EventWithPayload(payload);
-
-    ebus
-      .on$(EventWithPayload)
-      .pipe(take(1))
-      .subscribe((received) => {
-        // This checks, whether the type of 'event' variable is correctly coerced by TS
-        // Since type information is removed from resulting js,
-        // we can only check the contents of event, not the shape agains the intergace DemoPayload
-        expect(received.name).toBe("Bob");
-        expect(received).toEqual(payload);
-        done.resolve();
-      });
-
-    ebus.emit(demoEventInstance);
-    await done.promise;
-  });
-
-  it("should send and receive events as async iterable", async () => {
-    const ebus = new EventBus();
-    const demoEventInstance = new PlainEvent();
-
-    // Emit events after some time to test async iterable
-    setTimeout(() => {
-      ebus.emit(demoEventInstance);
-      ebus.emit(demoEventInstance);
-      ebus.emit(demoEventInstance);
-    }, 100);
-
-    const expectedEventCount = 3;
-    let currentEventCount = 0;
-
-    const asyncIterable = ebus.eventStreamAsAsyncIterable();
-    const receivedEvents: unknown[] = [];
-
-    for await (const event of asyncIterable) {
-      receivedEvents.push(event);
-      currentEventCount++;
-      if (currentEventCount === expectedEventCount) {
-        break;
-      }
+  it("includes subclasses and ignores unrelated events with the same explicit type", () => {
+    class Parent extends BusEvent<number> {
+      override type = "shared";
     }
+    class Child extends Parent {
+      override type = "child";
+    }
+    class Unrelated extends BusEvent<number> {
+      override type = "shared";
+    }
+    const bus = new EventBus();
+    const received: number[] = [];
+    bus.on$(Parent).subscribe((value) => received.push(value));
 
-    expect(receivedEvents.length).toBe(3);
-    expect(receivedEvents[0]).toBe(demoEventInstance);
-    expect(receivedEvents[1]).toBe(demoEventInstance);
-    expect(receivedEvents[2]).toBe(demoEventInstance);
+    bus.emit(new Parent(1));
+    bus.emit(new Unrelated(2));
+    bus.emit(new Child(3));
+
+    expect(received).toEqual([1, 3]);
   });
 });
 
-// --- TESTS FOR EVENT BUS WITH SPECIFIED ALLOWED EVENTS ---
-describe("EventBus with specified allowed events", () => {
-  it("should instantiate EventBus with specified allowed events", () => {
-    const ebus = new EventBus<PlainEvent | EventWithPayload>();
-    expect(ebus).toBeDefined();
-    const eventStream = ebus.eventStreamAsObservable();
-    expectTypeOf(eventStream).toEqualTypeOf<Observable<PlainEvent | EventWithPayload>>();
-  });
+describe("EventBus raw streams", () => {
+  it.each(["eventStreamAsObservable", "eventStream$"])(
+    "%s delivers original events in order to independently subscribed listeners without replay",
+    (api) => {
+      const bus = new EventBus();
+      const stream = api === "eventStream$" ? bus.eventStream$ : bus.eventStreamAsObservable();
+      const first: BusEvent<unknown>[] = [];
+      const second: BusEvent<unknown>[] = [];
+      const plain = new PlainEvent();
+      const named = new EventWithPayload({ name: "Bob" });
+      const last = new PlainEvent();
 
-  it("should send and receive events of specified allowed events", async () => {
-    const done = pDefer();
-    const ebus = new EventBus<PlainEvent | EventWithPayload>();
-    const payload: DemoPayload = { name: "Bob" };
+      const subscription = stream.subscribe((event) => first.push(event));
+      bus.emit(plain);
+      stream.subscribe((event) => second.push(event));
+      bus.emit(named);
+      subscription.unsubscribe();
+      bus.emit(last);
 
-    ebus
-      .on$(EventWithPayload)
-      .pipe(take(1))
-      .subscribe((received) => {
-        expect(received.name).toBe("Bob");
-        expect(received).toEqual(payload);
-        done.resolve();
-      });
+      expect(first).toHaveLength(2);
+      expect(first[0]).toBe(plain);
+      expect(first[1]).toBe(named);
+      expect(second).toHaveLength(2);
+      expect(second[0]).toBe(named);
+      expect(second[1]).toBe(last);
+    },
+  );
 
-    ebus.emit(new EventWithPayload(payload));
-    await done.promise;
-  });
+  it("iterates a burst in order and stops after return()", async () => {
+    const bus = new EventBus();
+    const iterator = bus.eventStreamAsAsyncIterable()[Symbol.asyncIterator]();
+    const events = [new PlainEvent(), new EventWithPayload({ name: "Bob" }), new PlainEvent()];
 
-  it("should not allow listening to events that are not specified in TAllowedEvents", () => {
-    const ebus = new EventBus<PlainEvent | EventWithPayload>();
-    class _UnallowedEvent extends BusEvent<void> {}
+    const first = iterator.next();
+    for (const event of events) bus.emit(event);
 
-    // The event stream observable should only contain allowed event types
-    expectTypeOf(ebus.eventStreamAsObservable()).not.toEqualTypeOf<Observable<_UnallowedEvent>>();
-    expectTypeOf(ebus.eventStreamAsObservable()).toEqualTypeOf<
-      Observable<PlainEvent | EventWithPayload>
-    >();
-
-    // But we should be able to listen to allowed events
-    expectTypeOf(ebus.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
-    expectTypeOf(ebus.on$(EventWithPayload)).toEqualTypeOf<Observable<DemoPayload>>();
-  });
-
-  it("should only accept 'PlainEvent' in on$ method, not 'EventWithPayload'", () => {
-    // Create an EventBus that only allows PlainEvent
-    const restrictedBus = new EventBus<PlainEvent>();
-
-    // This should work - PlainEvent is allowed
-    expectTypeOf(restrictedBus.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
-
-    // Tests:
-    // restrictedBus.on$(EventWithPayload);
-    // (uncomment the line above to test manually)
-    expectTypeOf(EventWithPayload).not.toExtend<Parameters<typeof restrictedBus.on$>[0]>();
-    expectTypeOf(PlainEvent).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
-    // This is the check to test whether the test itself is working.
-    // If you uncomment this, TypeScript will complain.
-    // expectTypeOf(EventWithPayload
-    //).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
-
-    class _UnallowedStringEvent extends BusEvent<string> {}
-
-    // Tests:
-    // restrictedBus.on$(_UnallowedStringEvent);
-    // (uncomment the line above to test manually)
-
-    // restrictedBus.on$(_UnallowedStringEvent); // Error: UnallowedStringEvent is not assignable to PlainEvent
-
-    // The event stream should only contain PlainEvent
-    expectTypeOf(restrictedBus.eventStreamAsObservable()).toEqualTypeOf<Observable<PlainEvent>>();
-    expectTypeOf(restrictedBus.eventStreamAsObservable()).not.toEqualTypeOf<
-      Observable<EventWithPayload>
-    >();
-  });
-
-  it("should not accept BusEvent<string> in on$ method when TAllowedEvents is PlainEvent", () => {
-    const restrictedBus = new EventBus<PlainEvent>();
-
-    class _UnallowedStringEvent extends BusEvent<string> {}
-
-    expectTypeOf(_UnallowedStringEvent).not.toExtend<Parameters<typeof restrictedBus.on$>[0]>();
-    // Anti-Check to validate this test itself
-    // If you uncomment this, TypeScript will complain.
-    // expectTypeOf(_UnallowedStringEvent
-    //).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
-  });
-
-  it("should allow emitting two events extending BusEvent<void> even though one is not in TAllowedEvents", () => {
-    const ebus = new EventBus<PlainEvent>();
-    class _UnallowedEvent extends BusEvent<void> {}
-
-    ebus.emit(new _UnallowedEvent());
-    ebus.emit(new PlainEvent());
-  });
-
-  it("should disallow emitting two events extending BusEvent<void> with branded events", () => {
-    class AllowedEvent extends BusEvent<void, "AllowedEvent"> {}
-    class UnallowedEvent extends BusEvent<void, "UnallowedEvent"> {}
-    const ebus = new EventBus<AllowedEvent>();
-
-    ebus.emit(new AllowedEvent());
-    expectTypeOf(new UnallowedEvent()).not.toExtend<AllowedEvent>();
-    // Uncomment the line below to test manually, TypeScript will complain.
-    // ebus.emit(new UnallowedEvent());
-  });
-
-  it("should correctly filter events in on$ even with unbranded events", async () => {
-    const done = pDefer();
-    const ebus = new EventBus<PlainEvent>();
-    class _UnallowedEvent extends BusEvent<void> {}
-    ebus
-      .on$(_UnallowedEvent)
-      .pipe(take(1), timeout(500))
-      .subscribe({
-        next: () => {
-          done.reject(
-            "Expected to not receive an event due to filtering on an _UnallowedEvent, but got one",
-          );
-        },
-        error: (error) => {
-          if (error instanceof TimeoutError) {
-            done.resolve();
-          } else {
-            done.reject(error);
-          }
-        },
-        complete: () => {
-          done.reject(new Error("Expected to receive an event, but got nothing"));
-        },
-      });
-
-    ebus.emit(new PlainEvent());
-
-    await done.promise;
-  });
-
-  // WIP
-  it("should not accept multiple payload-less events with branded events", () => {
-    class AllowedPlainEvent extends BusEvent<void, "AllowedPlainEvent"> {}
-    class UnallowedPlainEvent extends BusEvent<void, "UnallowedPlainEvent"> {}
-
-    const restrictedBus = new EventBus<AllowedPlainEvent>();
-
-    // Uncomment the line below to test manually, TypeScript will complain.
-    // restrictedBus.on$(UnallowedPlainEvent);
-
-    expectTypeOf(UnallowedPlainEvent).not.toExtend<Parameters<typeof restrictedBus.on$>[0]>();
-
-    // Anti-Check to validate this test itself
-    // If you uncomment this, TypeScript will complain.
-    // expectTypeOf(UnallowedPlainEvent
-    //).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
-
-    restrictedBus.emit(new AllowedPlainEvent());
-
-    expectTypeOf(new UnallowedPlainEvent()).not.toExtend<
-      Parameters<typeof restrictedBus.emit>[0]
-    >();
-    expectTypeOf(new AllowedPlainEvent()).toExtend<Parameters<typeof restrictedBus.emit>[0]>();
+    const results = [await first, await iterator.next(), await iterator.next()];
+    for (const [index, result] of results.entries()) {
+      expect(result.done).toBe(false);
+      expect(result.value).toBe(events[index]);
+    }
+    expect((await iterator.return?.())?.done).toBe(true);
+    bus.emit(new PlainEvent());
+    expect((await iterator.next()).done).toBe(true);
   });
 });

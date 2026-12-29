@@ -23,6 +23,7 @@
     "test:bundle": "bun run build && node scripts/check-bundle.mjs",
     "build": "vp pack",
     "check": "vp check && tsc --noEmit",
+    "check:package": "bun run build && bash scripts/check-package.sh",
     "prepack": "bun run build"
   },
   "dependencies": {
@@ -31,7 +32,6 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "jsr": "^0.16.1",
-    "p-defer": "4",
     "typescript": "^7.1.2",
     "vite-plus": "^1.12.0"
   },

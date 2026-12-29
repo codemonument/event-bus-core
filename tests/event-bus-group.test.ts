@@ -1,139 +1,143 @@
-import { EventBusGroup, EventBusRxJS as EventBus } from "../mod.ts";
-import { describe, it, expect } from "vite-plus/test";
-import { assertError } from "./_testutils/assertError.ts";
+import { config } from "rxjs";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { defaultErrorCallback, EventBusGroup, EventBusRxJS as EventBus } from "../mod.ts";
 import { EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
-import pDefer from "p-defer";
 
-describe(`event-bus-group.test`, () => {
-  it(`should be constructed`, () => {
-    const eBus = new EventBus();
-    const eGroup = new EventBusGroup(eBus);
-    expect(eGroup).toBeDefined();
+describe("EventBusGroup", () => {
+  it("synchronously delivers only the matching payload with the registered context", () => {
+    const bus = new EventBus();
+    const group = new EventBusGroup(bus);
+    const context = {};
+    const listener = vi.fn();
+    const payload = { name: "Bob" };
+
+    group.on(EventWithPayload, listener, { callbackContext: context });
+    bus.emit(new PlainEvent());
+    bus.emit(new EventWithPayload(payload));
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith(payload);
+    expect(listener.mock.contexts[0]).toBe(context);
   });
 
-  it(`should receive PlainEvent in callback (test event registration)`, async () => {
-    const eBus = new EventBus();
-    const eGroup = new EventBusGroup(eBus);
-    const plainEventReceived = pDefer();
+  it("unsubscribes every listener in this group without affecting another group", () => {
+    const bus = new EventBus();
+    const group = new EventBusGroup(bus);
+    const otherGroup = new EventBusGroup(bus);
+    const plain = vi.fn();
+    const withPayload = vi.fn();
+    const independent = vi.fn();
+    group.on(PlainEvent, plain);
+    group.on(EventWithPayload, withPayload);
+    otherGroup.on(PlainEvent, independent);
 
-    eGroup.on(PlainEvent, plainEventReceived.resolve);
+    bus.emit(new PlainEvent());
+    bus.emit(new EventWithPayload({ name: "Bob" }));
+    expect(plain).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(withPayload).toHaveBeenCalledExactlyOnceWith({ name: "Bob" });
+    expect(independent).toHaveBeenCalledTimes(1);
 
-    eBus.emit(new PlainEvent());
-    await plainEventReceived.promise;
+    group.unsubscribeAll();
+    bus.emit(new PlainEvent());
+    bus.emit(new EventWithPayload({ name: "Ada" }));
+    expect(plain).toHaveBeenCalledTimes(1);
+    expect(withPayload).toHaveBeenCalledTimes(1);
+    expect(independent).toHaveBeenCalledTimes(2);
   });
 
-  it(`should receive DemoPayload in callback (test EventWithPayload)`, () => {
-    const eBus = new EventBus();
-    const eGroup = new EventBusGroup(eBus);
-    const demoEvent = new EventWithPayload({ name: "Bob" });
+  it("allows new registrations after repeated unsubscribeAll calls", () => {
+    const bus = new EventBus();
+    const group = new EventBusGroup(bus);
+    const listener = vi.fn();
+    group.on(PlainEvent, listener);
+    group.unsubscribeAll();
+    group.unsubscribeAll();
 
-    eGroup.on(EventWithPayload, ({ name }) => {
-      expect(name).toEqual(demoEvent.payload.name);
-    });
-
-    eBus.emit(demoEvent);
+    group.on(PlainEvent, listener);
+    bus.emit(new PlainEvent());
+    expect(listener).toHaveBeenCalledTimes(1);
+    group.unsubscribeAll();
+    bus.emit(new PlainEvent());
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it(`should unsubscribe all event callbacks`, () => {
-    const eBus = new EventBus();
-    const eGroup = new EventBusGroup(eBus);
-
-    eGroup.on(PlainEvent, () => {
-      console.log("Received Plain Event");
-    });
-
-    eGroup.on(EventWithPayload, (payload) => {
-      console.log("Received Event with Payload", payload);
-    });
-
-    // this should not throw - test fails if it does throw
-    eGroup.unsubscribeAll();
-  });
-
-  /**
-   * Note: Cannot catch error like this, because the default error callback will not be thrown in the eBus.emit callstack,
-   * but in the callstack triggering the callback in eGroup.on().
-   *
-   * => This can be avoided by the user if he
-   * - either passes a global error callback when instantiating new EventBusGroup,
-   * - or adding an errorCallback directly inside the eGroup.on() function.
-   */
-  // it(`should trigger default error callback`, (done) => {
-  //   const eBus = new EventBus();
-  //   const eGroup = new EventBusGroup(eBus);
-
-  //   eGroup.on(PlainEvent, () => {
-  //     throw new Error(`Fake error in callback!`);
-  //   });
-
-  //   try {
-  //     eBus.emit(new PlainEvent());
-  //   } catch (error) {
-  //     expect(error).toBeDefined();
-  //     done();
-  //   }
-  // });
-
-  it(`should trigger custom error callback from EventBusGroup constructor`, async () => {
-    const eBus = new EventBus();
-    // Makes EventBusGroup errorhandler observable via promise
-    const deferredErrorHandler = pDefer();
-    const eGroup = new EventBusGroup(eBus, deferredErrorHandler.resolve);
-
-    eGroup.on(PlainEvent, () => {
-      throw new Error(`Fake error in callback!`);
-    });
-
-    eBus.emit(new PlainEvent());
-
-    const error = await deferredErrorHandler.promise;
-    assertError(error, `Fake error in callback!`);
-
-    // not required in this test, but best practice
-    eGroup.unsubscribeAll();
-  });
-
-  it(`should trigger custom error callback from eGroup.on()`, async () => {
-    const eBus = new EventBus();
-    const eGroup = new EventBusGroup(eBus);
-    const deferredErrorHandler = pDefer();
-
-    eGroup.on(
+  it("uses the current group error handler even for existing listeners", () => {
+    const bus = new EventBus();
+    const initial = vi.fn();
+    const replacement = vi.fn();
+    const group = new EventBusGroup(bus, initial);
+    const context = {};
+    const failure = new Error("listener failed");
+    group.on(
       PlainEvent,
       () => {
-        throw new Error(`Fake error in callback!`);
+        throw failure;
       },
-      {
-        errorCallback: deferredErrorHandler.resolve,
-      },
+      { callbackContext: context },
     );
 
-    eBus.emit(new PlainEvent());
+    bus.emit(new PlainEvent());
+    expect(initial).toHaveBeenCalledTimes(1);
+    expect(initial.mock.calls[0][0]).toBe(failure);
+    expect(initial.mock.contexts[0]).toBe(context);
 
-    const error = await deferredErrorHandler.promise;
-    assertError(error, `Fake error in callback!`);
-
-    // not required in this test, but best practice
-    eGroup.unsubscribeAll();
+    group.setDefaultErrorCallback(replacement);
+    bus.emit(new PlainEvent());
+    expect(initial).toHaveBeenCalledTimes(1);
+    expect(replacement).toHaveBeenCalledTimes(1);
+    expect(replacement.mock.calls[0][0]).toBe(failure);
+    expect(replacement.mock.contexts[0]).toBe(context);
   });
 
-  it(`should allow overwriting error callback with setDefaultErrorCallback`, async () => {
-    const eBus = new EventBus();
-    const eGroup = new EventBusGroup(eBus);
-    const deferredErrorHandler = pDefer();
+  it("routes errors exclusively to the local handler and continues delivery", () => {
+    const bus = new EventBus();
+    const fallback = vi.fn();
+    const group = new EventBusGroup(bus, fallback);
+    const local = vi.fn();
+    const context = {};
+    const failure = new Error("listener failed");
+    const received: string[] = [];
+    group.on(
+      EventWithPayload,
+      ({ name }) => {
+        if (name === "Bob") throw failure;
+        received.push(name);
+      },
+      { callbackContext: context, errorCallback: local },
+    );
 
-    eGroup.setDefaultErrorCallback(deferredErrorHandler.resolve);
+    bus.emit(new EventWithPayload({ name: "Bob" }));
+    bus.emit(new EventWithPayload({ name: "Ada" }));
+    expect(local).toHaveBeenCalledTimes(1);
+    expect(local.mock.calls[0][0]).toBe(failure);
+    expect(local.mock.contexts[0]).toBe(context);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(received).toEqual(["Ada"]);
+  });
 
-    eGroup.on(PlainEvent, () => {
-      throw new Error(`Fake error in callback!`);
+  it("includes the error details in the default handler's diagnostic", () => {
+    expect(() => defaultErrorCallback({ code: "MISSING_NAME" })).toThrow(/MISSING_NAME/);
+  });
+
+  it("reports unhandled listener failures asynchronously through RxJS", () => {
+    const bus = new EventBus();
+    const group = new EventBusGroup(bus);
+    group.on(PlainEvent, () => {
+      throw new Error("listener failed");
     });
-
-    eBus.emit(new PlainEvent());
-
-    const error = await deferredErrorHandler.promise;
-    assertError(error, `Fake error in callback!`);
-
-    // not required in this test, but best practice
-    eGroup.unsubscribeAll();
+    const previous = config.onUnhandledError;
+    const report = vi.fn();
+    vi.useFakeTimers();
+    try {
+      config.onUnhandledError = report;
+      bus.emit(new PlainEvent());
+      expect(report).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(report).toHaveBeenCalledTimes(1);
+      expect(report.mock.calls[0][0]).toBeInstanceOf(Error);
+      expect(report.mock.calls[0][0].message).toContain("[event-bus-group]");
+    } finally {
+      config.onUnhandledError = previous;
+      vi.useRealTimers();
+    }
   });
 });

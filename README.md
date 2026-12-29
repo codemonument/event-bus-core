@@ -24,9 +24,13 @@ bun add @codemonument/event-bus-core
 
 ## Development
 
-Use Bun and Node.js 24. Run `bun install --frozen-lockfile`, then
-`bun run check` for formatting, lint and type checks, `bun run test` for Vitest,
-`bun run start` for the example and `bun run build` for the ESM build and declarations.
+Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same checks as CI.
+
+- `bun run check` checks formatting, lint and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
+- `bun run test` runs the runtime tests with Vitest.
+- `bun run check:package` builds and packs the npm package, then compiles and runs a temporary Node.js consumer against the archive. This requires Bash, npm and tar.
+
+Use `bun run start` for the example and `bun run build` for the ESM build and declarations.
 
 Run `bun run test:bundle` to verify that importing only the async adapter excludes RxJS from a browser bundle.
 
@@ -157,28 +161,23 @@ const ebus = new EventBus<MyEvent>();
 ebus.on$(MyOtherEvent).subscribe(() => {});
 ```
 
-## Note: You don't need branding if all your events have different payload types!
+## Observing all events
 
-## Advanced Usages
-
-You can subscribe to the underlying RxJS Observable of this event bus, called
-bus.eventStream$.
-This exposes the raw events to you.
-Normally you don't need this and it's better to use the bus.on$ method which
-filters to a specific event.
+Use `eventStreamAsObservable()` to receive the original event objects in emission
+order. The deprecated `eventStream$` getter remains available for compatibility.
 
 ```ts
-bus.eventStream$.subscribe((event: unknown) => {
-  console.log(`Received Event: `, event);
+bus.eventStreamAsObservable().subscribe((event) => {
+  console.log("Received event", event);
 });
 ```
 
-Normally, the `type` key of the BusEvent base-class is auto generated as
-`this.constructor.name`, which will contain the name of the class extending the
-BusEvent base-class. This `type` key is used to match the event listeners with
-the events on the bus. However, if you have two classes called the same name,
-this will collide. To avoid this, you can override the `type` key in your event
-class with a custom string like this:
+`bus.on$(EventClass)` uses `instanceof` and delivers the payload of each matching
+event, including instances of subclasses. Unrelated classes can share the same
+name or `type` without receiving each other's events.
+
+The `type` field defaults to `this.constructor.name`. You can override it to
+provide a stable label for logging.
 
 ```ts
 export class ExplicitTypeEvent extends BusEvent<void> {

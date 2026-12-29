@@ -1,0 +1,92 @@
+// Checked by tsc in bun run check. Invalid calls must never run under Vitest.
+import type { Observable } from "rxjs";
+import { expectTypeOf } from "vite-plus/test";
+import {
+  BusEvent,
+  EventBusGroup,
+  EventBusRxJS,
+  type EventualPayload,
+  type NewableBusEvent,
+  type payloadOf,
+} from "../mod.ts";
+import { type DemoPayload, EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
+
+expectTypeOf<EventualPayload<void>>().toEqualTypeOf<void>();
+expectTypeOf<EventualPayload<DemoPayload>>().toEqualTypeOf<DemoPayload>();
+expectTypeOf<payloadOf<PlainEvent>>().toEqualTypeOf<void>();
+expectTypeOf<payloadOf<EventWithPayload>>().toEqualTypeOf<DemoPayload>();
+expectTypeOf(PlainEvent).toExtend<NewableBusEvent<PlainEvent>>();
+expectTypeOf(EventWithPayload).toExtend<NewableBusEvent<EventWithPayload>>();
+
+const plain = new PlainEvent();
+const named = new EventWithPayload({ name: "Bob" });
+expectTypeOf(plain.type).toEqualTypeOf<string>();
+expectTypeOf(plain.payload).toEqualTypeOf<void>();
+expectTypeOf(named.payload).toEqualTypeOf<DemoPayload>();
+new PlainEvent(undefined);
+// @ts-expect-error A void event cannot carry an object.
+new PlainEvent({ name: "Bob" });
+// @ts-expect-error The payload is required.
+new EventWithPayload();
+// @ts-expect-error Explicit undefined cannot stand in for a payload.
+new EventWithPayload(undefined);
+// @ts-expect-error The name must be a string.
+new EventWithPayload({ name: 42 });
+// @ts-expect-error Event types are read-only.
+plain.type = "renamed";
+// @ts-expect-error The payload reference is read-only.
+named.payload = { name: "Alice" };
+
+const bus = new EventBusRxJS();
+expectTypeOf(bus.eventStreamAsObservable()).toEqualTypeOf<Observable<BusEvent<unknown>>>();
+expectTypeOf(bus.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
+expectTypeOf(bus.on$(EventWithPayload)).toEqualTypeOf<Observable<DemoPayload>>();
+// @ts-expect-error Listeners require an event constructor.
+bus.on$(plain);
+
+const group = new EventBusGroup(bus);
+group.on(PlainEvent, (payload) => {
+  expectTypeOf(payload).toEqualTypeOf<void>();
+});
+group.on(EventWithPayload, (payload) => {
+  expectTypeOf(payload).toEqualTypeOf<DemoPayload>();
+});
+// @ts-expect-error The callback must accept the event's payload.
+group.on(EventWithPayload, (payload: string) => payload.toUpperCase());
+
+type Allowed = PlainEvent | EventWithPayload;
+const union = new EventBusRxJS<Allowed>();
+expectTypeOf(union.eventStreamAsObservable()).toEqualTypeOf<Observable<Allowed>>();
+expectTypeOf(union.eventStream$).toEqualTypeOf<Observable<Allowed>>();
+expectTypeOf(union.eventStreamAsAsyncIterable()).toEqualTypeOf<AsyncIterable<Allowed>>();
+expectTypeOf(union.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
+expectTypeOf(union.on$(EventWithPayload)).toEqualTypeOf<Observable<DemoPayload>>();
+union.emit(plain);
+union.emit(named);
+
+class StringEvent extends BusEvent<string> {}
+// @ts-expect-error Neither member of the union carries a string.
+union.on$(StringEvent);
+// @ts-expect-error Only events in the union may be emitted.
+union.emit(new StringEvent("hello"));
+
+// Unbranded events with the same shape are structurally compatible.
+class OtherPlainEvent extends BusEvent<void> {}
+const restricted = new EventBusRxJS<PlainEvent>();
+expectTypeOf(restricted.eventStreamAsObservable()).toEqualTypeOf<Observable<PlainEvent>>();
+restricted.on$(OtherPlainEvent);
+restricted.emit(new OtherPlainEvent());
+// @ts-expect-error The bus only accepts payload-less events.
+restricted.on$(EventWithPayload);
+// @ts-expect-error The bus only accepts payload-less events.
+restricted.emit(named);
+
+class Started extends BusEvent<void, "started"> {}
+class Stopped extends BusEvent<void, "stopped"> {}
+const branded = new EventBusRxJS<Started>();
+branded.on$(Started);
+branded.emit(new Started());
+// @ts-expect-error The payload is compatible but the brand differs.
+branded.on$(Stopped);
+// @ts-expect-error The payload is compatible but the brand differs.
+branded.emit(new Stopped());
