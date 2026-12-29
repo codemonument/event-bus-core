@@ -1,29 +1,13 @@
-import { Subscription } from "rxjs";
-import { EventBusRxJS as EventBus } from "../event-bus/event-bus.rxjs.ts";
-import {
-  BusEvent,
-  EventualPayload,
-  NewableBusEvent,
-  payloadOf,
-} from "../event-bus/bus-event.base.ts";
-import {
-  defaultErrorCallback,
-  EventGroupCallback,
-  EventGroupErrorCallback,
-} from "./event-group-callback.type.ts";
+import type { Subscribable, Unsubscribe } from "../subscribable.ts";
+import type { AnyBusEvent } from "../event-bus/bus-event.base.ts";
+import { defaultErrorCallback, type EventGroupErrorCallback } from "./event-group-callback.type.ts";
 
-/**
- * An EventBusGroup allows for using the event bus with a Callback-Interface.
- * The this.on() method allows to register a callback to a certain event type.
- * The rxjs subscription on the EventBus, which is made during the callback registration,
- * will be stored inside the EventBusGroup.
- * This allows for unsubscribing all callback subscriptions at once.
- */
-export class EventBusGroup {
-  private subscriptions: Subscription[] = [];
+/** Collect registrations on one event source for joint cleanup. */
+export class EventBusGroup<Allowed extends AnyBusEvent = AnyBusEvent> {
+  private subscriptions: Unsubscribe[] = [];
 
   constructor(
-    private bus: EventBus,
+    private bus: Subscribable<Allowed>,
     private eventGroupErrorCallback: EventGroupErrorCallback = defaultErrorCallback,
   ) {}
 
@@ -34,28 +18,19 @@ export class EventBusGroup {
     this.eventGroupErrorCallback = callback;
   }
 
-  /**
-   * I subscribe to the message bus, but only invoke the callback when the event is
-   * of the given newable type (ie, it's a Class definition, not an instance).
-   * --
-   * NOTE: The NewableBusEvent<E, P> enables internal type inference.
-   *
-   * @param typeFilter
-   * @param callback
-   * @returns
-   */
-  public on<E extends BusEvent<payloadOf<E>>>(
-    typeFilter: NewableBusEvent<E>,
-    callback: EventGroupCallback<payloadOf<E>>,
+  public on<E extends Allowed>(
+    typeFilter: abstract new (...args: never[]) => E,
+    callback: (payload: E["payload"]) => void,
     options?: {
       callbackContext?: unknown;
       errorCallback?: EventGroupErrorCallback;
     },
   ): void {
     const callCtx = options?.callbackContext ?? null;
-    const next = (eventPayload: EventualPayload<payloadOf<E>>) => {
+    const off = this.bus.subscribe((event) => {
+      if (!(event instanceof typeFilter)) return;
       try {
-        callback.call(callCtx, eventPayload);
+        callback.call(callCtx, event.payload);
       } catch (error) {
         if (options?.errorCallback) {
           options.errorCallback.call(callCtx, error);
@@ -64,19 +39,11 @@ export class EventBusGroup {
 
         this.eventGroupErrorCallback.call(callCtx, error);
       }
-    };
-
-    const sub = this.bus.on$(typeFilter).subscribe({
-      next,
-      error: (error: unknown) => this.eventGroupErrorCallback.call(callCtx, error),
     });
-
-    this.subscriptions.push(sub);
+    this.subscriptions.push(off);
   }
 
-  public unsubscribeAll() {
-    for (const sub of this.subscriptions) {
-      sub.unsubscribe();
-    }
+  public unsubscribeAll(): void {
+    for (const off of this.subscriptions.splice(0)) off();
   }
 }

@@ -1,3 +1,4 @@
+import type { Unsubscribe } from "../subscribable.ts";
 import { filter, map, type Observable, Subject } from "rxjs";
 import type {
   AnyBusEvent,
@@ -91,14 +92,12 @@ export class EventBusRxJS<TAllowedEvents extends AnyBusEvent = AnyBusEvent> {
    * ```
    */
   public eventStreamAsAsyncIterable(options?: AsyncIterableOptions): AsyncIterable<TAllowedEvents> {
-    return toAsyncIterable<TAllowedEvents>(
-      {
-        subscribe: (listener) => {
-          const subscription = this.eventStream.subscribe(listener);
-          return () => subscription.unsubscribe();
-        },
-      },
-      options,
-    );
+    return toAsyncIterable<TAllowedEvents>(this, options);
+  }
+
+  /** Subscribe to complete events using the same cleanup contract as EventBus. */
+  public subscribe(listener: (event: TAllowedEvents) => void): Unsubscribe {
+    const subscription = this.eventStream.subscribe(listener);
+    return () => subscription.unsubscribe();
   }
 }

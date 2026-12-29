@@ -3,6 +3,7 @@ import type { Observable } from "rxjs";
 import { expectTypeOf } from "vite-plus/test";
 import {
   BusEvent,
+  EventBus,
   EventBusGroup,
   EventBusRxJS,
   type EventualPayload,
@@ -90,3 +91,17 @@ branded.emit(new Started());
 branded.on$(Stopped);
 // @ts-expect-error The payload is compatible but the brand differs.
 branded.emit(new Stopped());
+
+const native = new EventBus<Allowed>();
+native.subscribe((event) => expectTypeOf(event).toEqualTypeOf<Allowed>());
+native.on(EventWithPayload, (payload) => expectTypeOf(payload).toEqualTypeOf<DemoPayload>());
+native.once(PlainEvent, (payload) => expectTypeOf(payload).toEqualTypeOf<void>());
+// @ts-expect-error Listeners only accept allowed event classes.
+native.on(StringEvent, () => {});
+// @ts-expect-error Callback payloads must match the selected class.
+native.once(EventWithPayload, (text: string) => text.toUpperCase());
+// @ts-expect-error Unrelated events cannot be emitted.
+native.emit(new StringEvent("hello"));
+const nativeBranded = new EventBus<Started>();
+// @ts-expect-error The brand is required even for one-shot listeners.
+nativeBranded.once(Stopped, () => {});
