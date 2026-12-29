@@ -34,14 +34,31 @@ Use `bun run start` for the example and `bun run build` for the ESM build and de
 
 Run `bun run test:bundle` to verify that importing only the async adapter excludes RxJS from a browser bundle.
 
+## Contributing changes
+
+For a user-facing change, run `bun run changeset`, select the affected package,
+and choose patch for fixes, minor for compatible features, or major for breaking
+changes. Describe the impact and any migration steps. Commit the generated
+`.changeset/*.md` file with your change. Documentation and tooling changes
+that need no release can skip this step.
+
 ## Releases
 
-Configure npm Trusted Publishing for the GitHub Actions workflow `publish.yml`
-in `codemonument/event-bus-core` and keep the repository linked on JSR.
-Update the version in both `package.json` and `jsr.json`. Check the package
-contents with `npm pack --dry-run` and `bunx jsr publish --dry-run`.
-Push the matching version tag without a leading `v` to publish TypeScript
-sources to JSR and the compiled package to npm.
+Keep npm Trusted Publishing configured for `publish.yml` in
+`codemonument/event-bus-core` and the repository linked on JSR.
+
+1. On a clean checkout of `main`, run `bun run changeset:status` to review pending bumps.
+2. Run `bun run changeset:version` to consume the changesets, update
+   `package.json` and `CHANGELOG.md`, and sync `jsr.json`. Review the diff.
+3. Run the four CI checks above, then `npm pack --dry-run` and
+   `bunx jsr publish --dry-run`. Commit the release files and changeset deletions.
+4. Push the release commit and its matching version tag without a leading `v`.
+   The tag workflow verifies both manifests, then publishes TypeScript sources
+   to JSR and the compiled package to npm. Do not run `changeset publish`.
+
+When Core and RxJS become separate Bun workspace packages, keep Changesets at
+the root with independent versions. Adapt JSR sync and tag validation to each
+package before the first workspace release.
 
 ## How to Import (in Deno, Node and Bun)
 
