@@ -8,7 +8,7 @@
         "@changesets/cli": "^3.2.0",
         "@types/node": "^26.6.12",
         "jsr": "^0.16.1",
-        "rxjs": "7.8.1",
+        "rxjs": "7.8.2",
         "typescript": "^7.1.2",
         "vite-plus": "^1.12.0",
       },
@@ -20,7 +20,7 @@
     "packages/rxjs": {
       "name": "@codemonument/event-bus-rxjs",
       "peerDependencies": {
-        "rxjs": "7.8.1",
+        "rxjs": "^7.8.1",
       },
     },
   },
@@ -397,7 +397,7 @@
 
     "react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
 
-    "rxjs": ["rxjs@7.8.1", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-AA3TVj+0A2iuIoQkWEK/tqFjBq2j+6PO6Y0zJcvzLAFhEFIO3HL0vls9hWLncZbAAbK0mar7oZ4V079I/qPMxg=="],
+    "rxjs": ["rxjs@7.8.2", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA=="],
 
     "semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 
