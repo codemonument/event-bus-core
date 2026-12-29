@@ -3,6 +3,7 @@
 This branch develops the dependency-free 2.0 API. The published 1.x API is
 documented in [the RxJS guide](docs/v1.md).
 
+- [Migration from 1.x](docs/migration.md) covers native, mixed and compatibility consumers.
 - [Core API and examples](packages/core/README.md) cover EventBus, Channel, async iteration and Web Streams.
 - [Benchmarks](benchmarks/README.md) compare native dispatch with the 1.3.1 baseline.
 - [RxJS adapter](packages/rxjs/README.md) provides observable views and the 1.x compatibility class. Both new packages are awaiting release.
@@ -17,6 +18,7 @@ Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same chec
 
 - `bun run check` checks formatting, lint and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
 - `bun run test` runs the runtime tests with Vitest.
+- `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
 - `bun run check:package` builds and packs both npm packages, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
 
 Use `bun run start` for the example and `bun run build` for the ESM build and declarations.
@@ -41,7 +43,7 @@ and repository link before publishing a new package.
 2. Run `bun run changeset:version`. Review the changelogs, npm versions,
    JSR manifests and peer ranges. The initial version step moves the adapter's
    core peer from the local 1.3.1 workspace version to ^2.0.0.
-3. Run the four CI checks above. In each changed package directory run
+3. Run the CI checks above. In each changed package directory run
    `npm pack --dry-run` and `bunx jsr publish --dry-run`. Commit the release files.
 4. Push a bare version tag for Core (e.g. `2.0.0`). After its publish workflow
    succeeds, push the adapter tag (e.g. `rxjs-1.0.0`) if it changed.

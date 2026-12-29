@@ -28,6 +28,20 @@
         "rxjs": "^7.8.1",
       },
     },
+    "playground/bun": {
+      "name": "playground-bun",
+      "dependencies": {
+        "@codemonument/event-bus-core": "workspace:*",
+        "@codemonument/event-bus-rxjs": "workspace:*",
+        "rxjs": "7.8.2",
+      },
+    },
+    "playground/node": {
+      "name": "playground-node",
+      "dependencies": {
+        "@codemonument/event-bus-core": "workspace:*",
+      },
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.20", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.20", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA=="],
@@ -393,6 +407,10 @@
     "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
+
+    "playground-bun": ["playground-bun@workspace:playground/bun"],
+
+    "playground-node": ["playground-node@workspace:playground/node"],
 
     "pngjs": ["pngjs@7.0.0", "", {}, "sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow=="],
 

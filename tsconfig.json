@@ -8,8 +8,9 @@
     "noEmit": true,
     "skipLibCheck": true,
     "paths": {
-      "@codemonument/event-bus-core": ["./packages/core/mod.ts"]
+      "@codemonument/event-bus-core": ["./packages/core/mod.ts"],
+      "@codemonument/event-bus-rxjs": ["./packages/rxjs/mod.ts"]
     }
   },
-  "include": ["packages", "example", "tests", "vite.config.ts"]
+  "include": ["packages", "example", "playground", "tests", "vite.config.ts"]
 }

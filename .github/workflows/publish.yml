@@ -27,6 +27,7 @@ jobs:
       - run: bun run test
       - run: bun run test:bundle
       - run: bun run check:package
+      - run: bun run test:playground
       - run: npm publish --dry-run --access public
         working-directory: packages/${{ steps.release.outputs.target }}
       - run: bunx jsr publish

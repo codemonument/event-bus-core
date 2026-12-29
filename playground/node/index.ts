@@ -1,41 +1,30 @@
-import {
-  BusEvent,
-  EventBusRxJS as EventBus,
-} from "@codemonument/event-bus-core";
+import { strict as assert } from "node:assert";
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+import { snapshotAndUpdates } from "./live.ts";
 
-// Create new EventBus instance
-const bus = new EventBus();
+class RoomAdded extends BusEvent<string, "added"> {}
+class RoomRemoved extends BusEvent<string, "removed"> {}
+const events = new EventBus<RoomAdded | RoomRemoved>();
+const rooms = new Set<string>();
+const stopAdding = events.on(RoomAdded, (name) => rooms.add(name));
+const stopRemoving = events.on(RoomRemoved, (name) => rooms.delete(name));
 
-// Create an empty bus event
-export class PlainEvent extends BusEvent<void> {}
+const controller = new AbortController();
+const live = snapshotAndUpdates(() => [...rooms], events, controller.signal);
+const first = await live.next();
+assert.deepEqual(first.value, { type: "snapshot", value: [] });
 
-// Create a bus event with payload
-export interface DemoPayload {
-  value: number;
+// Both changes arrive before the client asks for the next update.
+events.emit(new RoomAdded("North"));
+events.emit(new RoomRemoved("North"));
+for (const event of [RoomAdded, RoomRemoved]) {
+  const update = await live.next();
+  assert.ok(update.value?.type === "update" && update.value.value instanceof event);
+  console.log(update.value.value.type, update.value.value.payload);
 }
-export class EventWithPayload extends BusEvent<DemoPayload> {}
 
-// Subscribe to events
-const sub1 = bus.on$(PlainEvent).subscribe(() => {
-  console.log(`Received PlainEvent!`);
-});
-
-const sub2 = bus.on$(EventWithPayload).subscribe((payload: DemoPayload) => {
-  console.log(`Received EventWithPayload!`, payload);
-});
-
-/**
- * Advanced Usage
- */
-const advancedSub = bus.eventStream$.subscribe((event: unknown) => {
-  console.log(`Received Event: `, event);
-});
-
-// Emit events
-bus.emit(new PlainEvent());
-bus.emit(new EventWithPayload({ value: 10 }));
-
-// Clean up your rxjs subscriptions!
-sub1.unsubscribe();
-sub2.unsubscribe();
-advancedSub.unsubscribe();
+const pending = live.next();
+controller.abort();
+assert.equal((await pending).done, true);
+stopAdding();
+stopRemoving();

@@ -16,6 +16,6 @@ export default defineConfig({
       ),
     },
   },
-  fmt: { ignorePatterns: ["playground/**", "**/dist/**", "*.md"] },
-  lint: { ignorePatterns: ["playground/**", "**/dist/**"] },
+  fmt: { ignorePatterns: ["**/dist/**", "*.md"] },
+  lint: { ignorePatterns: ["**/dist/**"] },
 });
