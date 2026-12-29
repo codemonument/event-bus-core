@@ -14,14 +14,15 @@ interface Reader<T> {
   reject(reason: unknown): void;
 }
 
-/**
- * Subscribe when each iterator is created. Readers buffer independently.
- * Use for-await-of, or call return() when finished with a manual iterator.
- */
-export function toAsyncIterable<T>(
+interface Failure {
+  reason: unknown;
+}
+
+/** @internal Shared option validation and subscription lifetime for push adapters. */
+export function prepareSubscription<T>(
   source: Subscribable<T>,
   { signal, capacity = 256, overflow = "error" }: AsyncIterableOptions = {},
-): AsyncIterable<T> {
+) {
   if (!Number.isSafeInteger(capacity) || capacity < 1) {
     throw new RangeError("capacity must be a positive safe integer");
   }
@@ -29,19 +30,68 @@ export function toAsyncIterable<T>(
     throw new TypeError("Unknown overflow policy");
   }
 
+  function subscribe(
+    push: (value: T, fail: (error: Failure) => void) => void,
+    onClose: (error?: Failure) => void,
+  ) {
+    let closed = false;
+    let unsubscribe: Unsubscribe | undefined;
+
+    function close(error?: Failure) {
+      if (closed) return;
+      closed = true;
+      signal?.removeEventListener("abort", abort);
+      onClose(error);
+      unsubscribe?.();
+      unsubscribe = undefined;
+    }
+
+    function abort() {
+      close({ reason: signal?.reason });
+    }
+
+    if (signal?.aborted) {
+      abort();
+    } else {
+      signal?.addEventListener("abort", abort, { once: true });
+      try {
+        const stop = source.subscribe((value) => {
+          if (!closed) push(value, close);
+        });
+        // A synchronous source can overflow or abort inside subscribe().
+        if (closed) stop();
+        else unsubscribe = stop;
+      } catch (error) {
+        close();
+        throw error;
+      }
+    }
+
+    return close;
+  }
+
+  return { capacity, overflow, subscribe };
+}
+
+/**
+ * Subscribe when each iterator is created. Readers buffer independently.
+ * Use for-await-of, or call return() when finished with a manual iterator.
+ */
+export function toAsyncIterable<T>(
+  source: Subscribable<T>,
+  options?: AsyncIterableOptions,
+): AsyncIterable<T> {
+  const { capacity, overflow, subscribe } = prepareSubscription(source, options);
   return {
     [Symbol.asyncIterator](): AsyncIterator<T> {
       const buffer: T[] = [];
       const readers: Reader<T>[] = [];
       const done = { done: true, value: undefined } as const;
       let closed = false;
-      let failure: { reason: unknown } | undefined;
-      let unsubscribe: Unsubscribe | undefined;
+      let failure: Failure | undefined;
 
-      function close(error?: { reason: unknown }) {
-        if (closed) return;
+      const close = subscribe(push, (error) => {
         closed = true;
-        signal?.removeEventListener("abort", abort);
         buffer.length = 0;
         // A failure between reads must be visible to the next caller.
         if (!readers.length) failure = error;
@@ -50,16 +100,9 @@ export function toAsyncIterable<T>(
           else reader.resolve(done);
         }
         readers.length = 0;
-        unsubscribe?.();
-        unsubscribe = undefined;
-      }
+      });
 
-      function abort() {
-        close({ reason: signal?.reason });
-      }
-
-      function push(value: T) {
-        if (closed) return;
+      function push(value: T, fail: (error: Failure) => void) {
         const reader = readers.shift();
         if (reader) {
           reader.resolve({ done: false, value });
@@ -68,27 +111,12 @@ export function toAsyncIterable<T>(
         if (buffer.length === capacity) {
           if (overflow === "drop-newest") return;
           if (overflow === "error") {
-            close({ reason: new RangeError(`Async iterator capacity of ${capacity} exceeded`) });
+            fail({ reason: new RangeError(`Async iterator capacity of ${capacity} exceeded`) });
             return;
           }
           buffer.shift();
         }
         buffer.push(value);
-      }
-
-      if (signal?.aborted) {
-        abort();
-      } else {
-        signal?.addEventListener("abort", abort, { once: true });
-        try {
-          const stop = source.subscribe(push);
-          // A synchronous source can overflow or abort inside subscribe().
-          if (closed) stop();
-          else unsubscribe = stop;
-        } catch (error) {
-          close();
-          throw error;
-        }
       }
 
       return {

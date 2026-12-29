@@ -1,0 +1,143 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import { toReadableStream } from "../lib/adapters/readable-stream.ts";
+import type { Subscribable } from "../lib/subscribable.ts";
+
+function makeSource<T>() {
+  const stop = vi.fn();
+  let emit: (value: T) => void;
+  const source: Subscribable<T> = {
+    subscribe: vi.fn((listener: (value: T) => void) => {
+      emit = listener;
+      return stop;
+    }),
+  };
+  return { source, stop, emit: (value: T) => emit(value) };
+}
+
+describe("toReadableStream", () => {
+  it("subscribes immediately and cancels without a reader", async () => {
+    const { source, emit, stop } = makeSource<number>();
+    const stream = toReadableStream(source);
+    expect(source.subscribe).toHaveBeenCalledTimes(1);
+    emit(1);
+    await stream.cancel("stop");
+    await stream.cancel();
+    emit(2);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect((await stream.getReader().read()).done).toBe(true);
+  });
+
+  it("delivers pending reads in order without consuming buffer capacity", async () => {
+    const { source, emit, stop } = makeSource<number | undefined>();
+    const reader = toReadableStream(source, { capacity: 1 }).getReader();
+    const reads = [reader.read(), reader.read()];
+    emit(undefined);
+    emit(2);
+    emit(3);
+    expect(await Promise.all([...reads, reader.read()])).toEqual([
+      { done: false, value: undefined },
+      { done: false, value: 2 },
+      { done: false, value: 3 },
+    ]);
+    const pending = reader.read();
+    await reader.cancel();
+    expect((await pending).done).toBe(true);
+    await reader.closed;
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("errors reader.closed on the first excess value even between reads", async () => {
+    const { source, emit, stop } = makeSource<number>();
+    const reader = toReadableStream(source).getReader();
+    emit(-1);
+    await reader.read();
+    for (let i = 0; i < 256; i++) emit(i);
+    expect(stop).not.toHaveBeenCalled();
+    emit(256);
+    expect(stop).toHaveBeenCalledTimes(1);
+    await expect(reader.closed).rejects.toBeInstanceOf(RangeError);
+    await expect(reader.read()).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it("cleans up synchronous overflow during subscription before any reader exists", async () => {
+    const stop = vi.fn();
+    const stream = toReadableStream<number>(
+      {
+        subscribe(listener) {
+          listener(1);
+          listener(2);
+          listener(3);
+          return stop;
+        },
+      },
+      { capacity: 1 },
+    );
+    expect(stop).toHaveBeenCalledTimes(1);
+    await expect(stream.getReader().closed).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it.each([
+    ["drop-oldest", [2, 3]],
+    ["drop-newest", [1, 2]],
+  ] as const)("applies %s across turns with no extra prefetch", async (overflow, expected) => {
+    const { source, emit, stop } = makeSource<number>();
+    const reader = toReadableStream(source, { capacity: 2, overflow }).getReader();
+    emit(1);
+    await Promise.resolve();
+    emit(2);
+    emit(3);
+    expect([(await reader.read()).value, (await reader.read()).value]).toEqual(expected);
+    const pending = reader.read();
+    await Promise.resolve();
+    emit(4);
+    expect(await pending).toEqual({ value: 4, done: false });
+    await reader.cancel();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps drop-oldest bounded when a pending reader releases its lock", async () => {
+    const { source, emit } = makeSource<number>();
+    const stream = toReadableStream(source, { capacity: 1, overflow: "drop-oldest" });
+    const first = stream.getReader();
+    const pending = first.read();
+    await Promise.resolve();
+    first.releaseLock();
+    await expect(pending).rejects.toBeInstanceOf(TypeError);
+    emit(1);
+    emit(2);
+    const second = stream.getReader();
+    expect((await second.read()).value).toBe(2);
+    await second.cancel();
+  });
+
+  it("skips subscription for an already aborted signal", async () => {
+    const { source } = makeSource<number>();
+    const signal = AbortSignal.abort(new Error("stop"));
+    const reader = toReadableStream(source, { signal }).getReader();
+    expect(source.subscribe).not.toHaveBeenCalled();
+    await expect(reader.closed).rejects.toBe(signal.reason);
+    await expect(reader.read()).rejects.toBe(signal.reason);
+  });
+
+  it.each([true, false])("aborts immediately with pending read = %s", async (pending) => {
+    const { source, emit, stop } = makeSource<number>();
+    const controller = new AbortController();
+    const reader = toReadableStream(source, { signal: controller.signal }).getReader();
+    const read = pending ? reader.read() : undefined;
+    if (!pending) emit(1);
+    controller.abort(new Error("stop"));
+    expect(stop).toHaveBeenCalledTimes(1);
+    await expect(reader.closed).rejects.toBe(controller.signal.reason);
+    await expect(read ?? reader.read()).rejects.toBe(controller.signal.reason);
+  });
+
+  it("validates options before subscribing", () => {
+    const { source } = makeSource<number>();
+    for (const capacity of [0, -1, 1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => toReadableStream(source, { capacity })).toThrow(RangeError);
+    }
+    // @ts-expect-error Invalid policies must also fail at runtime.
+    expect(() => toReadableStream(source, { overflow: "unknown" })).toThrow(TypeError);
+    expect(source.subscribe).not.toHaveBeenCalled();
+  });
+});
