@@ -1,8 +1,6 @@
-import { z } from "zod";
-import { assertEquals, assertExists } from "@std/assert";
+import { expect } from "vite-plus/test";
 
 export function assertError(error: unknown, message: string) {
-  const parsedError = z.instanceof(Error).parse(error);
-  assertExists(parsedError);
-  assertEquals(parsedError.message, message);
+  expect(error).toBeInstanceOf(Error);
+  expect(error).toHaveProperty("message", message);
 }

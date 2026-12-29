@@ -3,39 +3,39 @@
 Event Bus Core is a library for creating event buses in Node.js and Deno. Based
 on RXJS, with nicely typed event classes.
 
-Published to (click badge to view):
-[![JSR](https://jsr.io/badges/@codemonument/event-bus-core)](https://jsr.io/@codemonument/event-bus-core)
+## Installation
 
-Legacy Publishes:
-
-- https://deno.land/x/event_bus_core (last version published: 1.0.2)
-- npm: @codemonument/event-bus-core (cross-compiled with dnt, last version
-  published: 1.0.2)
-
-=> Use JSR for latest version!
-
-## How to Install
-
-- see: https://jsr.io/@codemonument/event-bus-core
-- on the right side: select your package manager and copy the install command
-
-For example, in Node.js:
-
-```bash
-npx jsr add @codemonument/event-bus-core
-
-# with version
-npx jsr add @codemonument/event-bus-core@1.0.3
-```
-
-For example, in Deno:
+Install from [JSR](https://jsr.io/@codemonument/event-bus-core) for the current release.
 
 ```bash
 deno add jsr:@codemonument/event-bus-core
-
-# with version
-deno add jsr:@codemonument/event-bus-core@1.0.3
+# Node.js
+npx jsr add @codemonument/event-bus-core
 ```
+
+The [npm package](https://www.npmjs.com/package/@codemonument/event-bus-core)
+ships ESM and TypeScript declarations starting with 1.2.1.
+
+```bash
+npm install @codemonument/event-bus-core
+# or
+bun add @codemonument/event-bus-core
+```
+
+## Development
+
+Use Bun and Node.js 24. Run `bun install --frozen-lockfile`, then
+`bun run check` for formatting, lint and type checks, `bun run test` for Vitest,
+`bun run start` for the example and `bun run build` for the ESM build and declarations.
+
+## Releases
+
+Configure npm Trusted Publishing for the GitHub Actions workflow `publish.yml`
+in `codemonument/event-bus-core` and keep the repository linked on JSR.
+Update the version in both `package.json` and `jsr.json`. Check the package
+contents with `npm pack --dry-run` and `bunx jsr publish --dry-run`.
+Push the matching version tag without a leading `v` to publish TypeScript
+sources to JSR and the compiled package to npm.
 
 ## How to Import (in Deno, Node and Bun)
 

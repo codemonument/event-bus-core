@@ -1,4 +1,4 @@
-import { BusEvent, EventBusRxJS as EventBus } from "@mod";
+import { BusEvent, EventBusRxJS as EventBus } from "../mod.ts";
 
 // Create new EventBus instance
 const bus = new EventBus();

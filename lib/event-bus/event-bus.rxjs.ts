@@ -24,9 +24,7 @@ import { asyncIteratorFromRx } from "async-iterator-from-rx";
  *     }>{}
  *     new EventBusRxJS<MyStringEvent | MyNumberEvent | MyPayloadEvent>
  */
-export class EventBusRxJS<
-  TAllowedEvents extends AnyBusEvent = AnyBusEvent,
-> {
+export class EventBusRxJS<TAllowedEvents extends AnyBusEvent = AnyBusEvent> {
   private eventStream: Subject<TAllowedEvents> = new Subject<TAllowedEvents>();
 
   // --- PUBLIC FUNCTIONS ---
@@ -52,7 +50,7 @@ export class EventBusRxJS<
       map((event: TBusEvent) =>
         event.payload !== undefined
           ? event.payload
-          : (undefined as EventualPayload<payloadOf<TBusEvent>>)
+          : (undefined as EventualPayload<payloadOf<TBusEvent>>),
       ),
     );
   }

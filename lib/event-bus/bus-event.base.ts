@@ -62,16 +62,13 @@ export abstract class BusEvent<TPayload, TBrand = unknown> {
  * More Infos:
  * https://stackoverflow.com/questions/70472192/extract-first-generic-argument-from-type
  */
-export type ExtractGenericArgument<T> = T extends BusEvent<infer TPayload>
-  ? TPayload
-  : unknown;
+export type ExtractGenericArgument<T> = T extends BusEvent<infer TPayload> ? TPayload : unknown;
 
 /**
  * Simplified ExtractGenericArgument<eventType> expression, basically just an alias
  *
  * @example
  * ```ts ignore
- * import { expectType } from "tsd";
  *
  * class StringBusEvent extends BusEvent<string> {}
  * payloadOf<StringBusEvent> // => string
@@ -99,15 +96,11 @@ export type payloadOf<eventType> = ExtractGenericArgument<eventType>;
  * See: https://stackoverflow.com/questions/13407036/how-does-interfaces-with-construct-signatures-work
  */
 
-export interface NewableBusEvent<
-  TBusEvent extends BusEvent<payloadOf<TBusEvent>>,
-> {
+export interface NewableBusEvent<TBusEvent extends BusEvent<payloadOf<TBusEvent>>> {
   /**
    * @param payload - The payload of the event. Typed to TPayload, extracted from TBusEvent
    */
-  new <TPayload extends payloadOf<TBusEvent>>(
-    payload: TPayload,
-  ): TBusEvent;
+  new <TPayload extends payloadOf<TBusEvent>>(payload: TPayload): TBusEvent;
 }
 
 /**
@@ -118,11 +111,9 @@ export type AnyBusEvent = BusEvent<unknown>;
 // -- EXPERIMENTAL: NEW HELPER TYPES FOR CONSTRAINING THE ALLOWED EVENTS ON AN EVENT BUS --
 
 // Helper: Extract the constructor for a single event type
-type EventConstructorFor<E extends AnyBusEvent> = new (
-  payload: payloadOf<E>,
-) => E;
+type EventConstructorFor<E extends AnyBusEvent> = new (payload: payloadOf<E>) => E;
 
 // Helper: For a union of events, get a union of their constructors
-type EventConstructors<T extends AnyBusEvent> = T extends AnyBusEvent
+type _EventConstructors<T extends AnyBusEvent> = T extends AnyBusEvent
   ? EventConstructorFor<T>
   : never;

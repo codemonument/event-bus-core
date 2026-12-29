@@ -1,6 +1,1 @@
-{
-  "recommendations": [
-    "umbo.vscode-velociraptor",
-    "denoland.vscode-deno"
-  ]
-}
+{ "recommendations": ["oxc.oxc-vscode"] }

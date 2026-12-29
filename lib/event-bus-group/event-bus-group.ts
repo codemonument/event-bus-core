@@ -1,4 +1,4 @@
-import { Subscription } from "npm:rxjs@7.8.1";
+import { Subscription } from "rxjs";
 import { EventBusRxJS as EventBus } from "../event-bus/event-bus.rxjs.ts";
 import {
   BusEvent,
@@ -24,8 +24,7 @@ export class EventBusGroup {
 
   constructor(
     private bus: EventBus,
-    private eventGroupErrorCallback: EventGroupErrorCallback =
-      defaultErrorCallback,
+    private eventGroupErrorCallback: EventGroupErrorCallback = defaultErrorCallback,
   ) {}
 
   /**
@@ -69,8 +68,7 @@ export class EventBusGroup {
 
     const sub = this.bus.on$(typeFilter).subscribe({
       next,
-      error: (error: unknown) =>
-        this.eventGroupErrorCallback.call(callCtx, error),
+      error: (error: unknown) => this.eventGroupErrorCallback.call(callCtx, error),
     });
 
     this.subscriptions.push(sub);

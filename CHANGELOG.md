@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 - 2026-12-29
+
+- Resume npm releases with ESM and TypeScript declarations alongside JSR.
+- Migrate development and tests to Bun, Vite+ and Vitest.
+
 ## 1.2.0 - 2025-08-06
 
 - re-release of 1.1.0, but with a fix for the type issues

@@ -1,31 +1,24 @@
-import { expectAssignable, expectNotAssignable, expectType } from "tsd";
-import { assert, assertStrictEquals } from "@std/assert";
-import { describe, it } from "@std/testing/bdd";
+import { describe, it, expect, expectTypeOf } from "vite-plus/test";
 
-import type { SimpleNewable } from "@/lib/event-bus/simple-newable.type.ts";
-import type {
-  BusEvent,
-  EventualPayload,
-  NewableBusEvent,
-  payloadOf,
-} from "@mod";
+import type { SimpleNewable } from "../lib/event-bus/simple-newable.type.ts";
+import type { BusEvent, EventualPayload, NewableBusEvent, payloadOf } from "../mod.ts";
 import {
   type DemoPayload,
   EventWithPayload,
   ExplicitTypeEvent,
   ImplicitTypeEvent,
   PlainEvent,
-} from "@testdata/events.mock.ts";
+} from "./_testdata/events.mock.ts";
 
 describe(`EventualPayload`, () => {
   it(`should not accept assigning undefined to EventualPayload<DemoPayload>`, () => {
-    expectNotAssignable<EventualPayload<DemoPayload>>(undefined);
+    expectTypeOf(undefined).not.toExtend<EventualPayload<DemoPayload>>();
   });
   it(`should accept assigning undefined to EventualPayload<void>`, () => {
-    expectAssignable<EventualPayload<void>>(undefined);
+    expectTypeOf(undefined).toExtend<EventualPayload<void>>();
   });
   it(`should not accept assigning some object to EventualPayload<void>`, () => {
-    expectNotAssignable<EventualPayload<void>>({});
+    expectTypeOf({}).not.toExtend<EventualPayload<void>>();
   });
 });
 
@@ -37,12 +30,12 @@ describe(`bus-event.type`, () => {
    */
   it(`should allow event construction without payload (=void)`, () => {
     const event = new PlainEvent();
-    assert(event);
+    expect(event).toBeTruthy();
 
     // Type Expectations
-    expectType<void>(event.payload);
-    expectType<string>(event.type);
-    expectNotAssignable<undefined>(event.payload);
+    expectTypeOf(event.payload).toEqualTypeOf<void>();
+    expectTypeOf(event.type).toEqualTypeOf<string>();
+    expectTypeOf(event.payload).not.toExtend<undefined>();
   });
 
   /**
@@ -54,21 +47,21 @@ describe(`bus-event.type`, () => {
     // Note: If you remove the param, typescript will complain,
     // that you need to provide a value for the payload!
     const event = new EventWithPayload(payload);
-    assertStrictEquals(event.payload, payload);
+    expect(event.payload).toBe(payload);
 
     // Type Expectations
-    expectType<DemoPayload>(event.payload);
+    expectTypeOf(event.payload).toEqualTypeOf<DemoPayload>();
   });
 
   it(`PlainEvent should be compareable with instanceof`, () => {
     const event = new PlainEvent();
-    assert(event instanceof PlainEvent);
+    expect(event instanceof PlainEvent).toBeTruthy();
   });
 
   it(`EventWithPayload should be compareable with instanceof`, () => {
     const payload: DemoPayload = { name: "Bob" };
     const event = new EventWithPayload(payload);
-    assert(event instanceof EventWithPayload);
+    expect(event instanceof EventWithPayload).toBeTruthy();
   });
 
   /**
@@ -89,13 +82,13 @@ describe(`bus-event.type`, () => {
    * bc. the NewableBusEvent Interface has only the goal of allowing the `instanceof` check in <EventBus>.on$().
    */
   it(`PlainEvent should be assignable to SimpleNewable<PlainEvent>`, () => {
-    expectAssignable<SimpleNewable<PlainEvent>>(PlainEvent);
+    expectTypeOf(PlainEvent).toExtend<SimpleNewable<PlainEvent>>();
   });
 
   it(`PlainEvent should be assignable to NewableBusEvent<PlainEvent, void>`, () => {
     // Working with SimpleNewable in event-bus.ts for now, until payload typing errors are fixed!
     // CAUTION: VERY COMPLICATED TYPING!
-    expectType<NewableBusEvent<PlainEvent>>(PlainEvent);
+    expectTypeOf(PlainEvent).toExtend<NewableBusEvent<PlainEvent>>();
   });
 
   it(`EventWithPayload should be assignable to NewableBusEvent<EventWithPayload, DemoPayloadType>`, () => {
@@ -103,23 +96,23 @@ describe(`bus-event.type`, () => {
     const demoEvent = new EventWithPayload(demoPayload);
 
     // Ensures that demoEvent is a valid BusEvent
-    expectType<BusEvent<DemoPayload>>(demoEvent);
+    expectTypeOf(demoEvent).toEqualTypeOf<BusEvent<DemoPayload>>();
 
     // Ensures, that the extracted generic type argument of EventWithPayload is the same as the type of demoPayload variable
-    expectType<payloadOf<EventWithPayload>>(demoPayload);
+    expectTypeOf(demoPayload).toEqualTypeOf<payloadOf<EventWithPayload>>();
 
     // Ensures, that EventWithPayload, which consists of `extends BusEvent<DemoPayloadType>`,
-    // is the same as NewableBusEvent<EventWithPayload>
-    expectType<NewableBusEvent<EventWithPayload>>(EventWithPayload);
+    // is assignable to NewableBusEvent<EventWithPayload>
+    expectTypeOf(EventWithPayload).toExtend<NewableBusEvent<EventWithPayload>>();
   });
 
   it(`ImplicitTypeEvent should have a 'type' field with 'ImplicitTypeEvent'`, () => {
     const event = new ImplicitTypeEvent();
-    assert(event.type === "ImplicitTypeEvent");
+    expect(event.type === "ImplicitTypeEvent").toBeTruthy();
   });
 
   it(`ExplicitTypeEvent should have an overriden 'type' field with 'my-explicit-event-type'`, () => {
     const event = new ExplicitTypeEvent();
-    assert(event.type === "my-explicit-event-type");
+    expect(event.type === "my-explicit-event-type").toBeTruthy();
   });
 });

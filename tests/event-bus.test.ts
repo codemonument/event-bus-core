@@ -3,34 +3,23 @@ import {
   EventBusRxJS as EventBus,
   type EventualPayload,
   type payloadOf,
-} from "@mod";
-import { assertEquals, assertExists, assertStrictEquals } from "@std/assert";
-import { describe, it } from "@std/testing/bdd";
+} from "../mod.ts";
+import { describe, it, expect, expectTypeOf } from "vite-plus/test";
 import pDefer from "p-defer";
 import { type Observable, take, timeout, TimeoutError } from "rxjs";
-import {
-  expectAssignable,
-  expectNotAssignable,
-  expectNotType,
-  expectType,
-} from "tsd";
 
-import {
-  type DemoPayload,
-  EventWithPayload,
-  PlainEvent,
-} from "@testdata/events.mock.ts";
+import { type DemoPayload, EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
 
 // --- TESTS FOR EVENT BUS WITH ANY "BusEvent<unknown>" ALLOWED ---
 describe("EventBus", () => {
   it("should instantiate EventBus", () => {
-    assertExists(new EventBus());
+    expect(new EventBus()).toBeDefined();
   });
 
   it("should have BusEvent<unknown> as default TAllowedEvents type", () => {
     const ebus = new EventBus();
     const eventStream = ebus.eventStreamAsObservable();
-    expectType<Observable<BusEvent<unknown>>>(eventStream);
+    expectTypeOf(eventStream).toEqualTypeOf<Observable<BusEvent<unknown>>>();
   });
 
   it("should send and receive (paramless) demo event", async () => {
@@ -39,13 +28,13 @@ describe("EventBus", () => {
     const demoEventInstance = new PlainEvent();
 
     const listener = ebus.on$(PlainEvent);
-    expectType<Observable<void>>(listener);
-    expectType<Observable<EventualPayload<payloadOf<PlainEvent>>>>(listener);
+    expectTypeOf(listener).toEqualTypeOf<Observable<void>>();
+    expectTypeOf(listener).toEqualTypeOf<Observable<EventualPayload<payloadOf<PlainEvent>>>>();
 
     listener.pipe(take(1)).subscribe((received) => {
       // Expect received event to be undefined, since this DemoEvent does not have a payload
       // Note, that the return type of on$ is correctly typed to Observable<void> in this case!
-      assertEquals(received, undefined);
+      expect(received).toEqual(undefined);
       done.resolve();
     });
 
@@ -66,8 +55,8 @@ describe("EventBus", () => {
         // This checks, whether the type of 'event' variable is correctly coerced by TS
         // Since type information is removed from resulting js,
         // we can only check the contents of event, not the shape agains the intergace DemoPayload
-        assertStrictEquals(received.name, "Bob");
-        assertEquals(received, payload);
+        expect(received.name).toBe("Bob");
+        expect(received).toEqual(payload);
         done.resolve();
       });
 
@@ -100,10 +89,10 @@ describe("EventBus", () => {
       }
     }
 
-    assertStrictEquals(receivedEvents.length, 3);
-    assertStrictEquals(receivedEvents[0], demoEventInstance);
-    assertStrictEquals(receivedEvents[1], demoEventInstance);
-    assertStrictEquals(receivedEvents[2], demoEventInstance);
+    expect(receivedEvents.length).toBe(3);
+    expect(receivedEvents[0]).toBe(demoEventInstance);
+    expect(receivedEvents[1]).toBe(demoEventInstance);
+    expect(receivedEvents[2]).toBe(demoEventInstance);
   });
 });
 
@@ -111,9 +100,9 @@ describe("EventBus", () => {
 describe("EventBus with specified allowed events", () => {
   it("should instantiate EventBus with specified allowed events", () => {
     const ebus = new EventBus<PlainEvent | EventWithPayload>();
-    assertExists(ebus);
+    expect(ebus).toBeDefined();
     const eventStream = ebus.eventStreamAsObservable();
-    expectType<Observable<PlainEvent | EventWithPayload>>(eventStream);
+    expectTypeOf(eventStream).toEqualTypeOf<Observable<PlainEvent | EventWithPayload>>();
   });
 
   it("should send and receive events of specified allowed events", async () => {
@@ -121,11 +110,14 @@ describe("EventBus with specified allowed events", () => {
     const ebus = new EventBus<PlainEvent | EventWithPayload>();
     const payload: DemoPayload = { name: "Bob" };
 
-    ebus.on$(EventWithPayload).pipe(take(1)).subscribe((received) => {
-      assertStrictEquals(received.name, "Bob");
-      assertEquals(received, payload);
-      done.resolve();
-    });
+    ebus
+      .on$(EventWithPayload)
+      .pipe(take(1))
+      .subscribe((received) => {
+        expect(received.name).toBe("Bob");
+        expect(received).toEqual(payload);
+        done.resolve();
+      });
 
     ebus.emit(new EventWithPayload(payload));
     await done.promise;
@@ -136,14 +128,14 @@ describe("EventBus with specified allowed events", () => {
     class _UnallowedEvent extends BusEvent<void> {}
 
     // The event stream observable should only contain allowed event types
-    expectNotType<Observable<_UnallowedEvent>>(ebus.eventStreamAsObservable());
-    expectType<Observable<PlainEvent | EventWithPayload>>(
-      ebus.eventStreamAsObservable(),
-    );
+    expectTypeOf(ebus.eventStreamAsObservable()).not.toEqualTypeOf<Observable<_UnallowedEvent>>();
+    expectTypeOf(ebus.eventStreamAsObservable()).toEqualTypeOf<
+      Observable<PlainEvent | EventWithPayload>
+    >();
 
     // But we should be able to listen to allowed events
-    expectType<Observable<void>>(ebus.on$(PlainEvent));
-    expectType<Observable<DemoPayload>>(ebus.on$(EventWithPayload));
+    expectTypeOf(ebus.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
+    expectTypeOf(ebus.on$(EventWithPayload)).toEqualTypeOf<Observable<DemoPayload>>();
   });
 
   it("should only accept 'PlainEvent' in on$ method, not 'EventWithPayload'", () => {
@@ -151,22 +143,17 @@ describe("EventBus with specified allowed events", () => {
     const restrictedBus = new EventBus<PlainEvent>();
 
     // This should work - PlainEvent is allowed
-    expectType<Observable<void>>(restrictedBus.on$(PlainEvent));
+    expectTypeOf(restrictedBus.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
 
     // Tests:
     // restrictedBus.on$(EventWithPayload);
     // (uncomment the line above to test manually)
-    expectNotAssignable<Parameters<typeof restrictedBus.on$>[0]>(
-      EventWithPayload,
-    );
-    expectAssignable<Parameters<typeof restrictedBus.on$>[0]>(
-      PlainEvent,
-    );
+    expectTypeOf(EventWithPayload).not.toExtend<Parameters<typeof restrictedBus.on$>[0]>();
+    expectTypeOf(PlainEvent).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
     // This is the check to test whether the test itself is working.
-    // If you uncomment this, the deno linter will complain.
-    // expectAssignable<Parameters<typeof restrictedBus.on$>[0]>(
-    //   EventWithPayload,
-    // );
+    // If you uncomment this, TypeScript will complain.
+    // expectTypeOf(EventWithPayload
+    //).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
 
     class _UnallowedStringEvent extends BusEvent<string> {}
 
@@ -177,10 +164,10 @@ describe("EventBus with specified allowed events", () => {
     // restrictedBus.on$(_UnallowedStringEvent); // Error: UnallowedStringEvent is not assignable to PlainEvent
 
     // The event stream should only contain PlainEvent
-    expectType<Observable<PlainEvent>>(restrictedBus.eventStreamAsObservable());
-    expectNotType<Observable<EventWithPayload>>(
-      restrictedBus.eventStreamAsObservable(),
-    );
+    expectTypeOf(restrictedBus.eventStreamAsObservable()).toEqualTypeOf<Observable<PlainEvent>>();
+    expectTypeOf(restrictedBus.eventStreamAsObservable()).not.toEqualTypeOf<
+      Observable<EventWithPayload>
+    >();
   });
 
   it("should not accept BusEvent<string> in on$ method when TAllowedEvents is PlainEvent", () => {
@@ -188,14 +175,11 @@ describe("EventBus with specified allowed events", () => {
 
     class _UnallowedStringEvent extends BusEvent<string> {}
 
-    expectNotAssignable<Parameters<typeof restrictedBus.on$>[0]>(
-      _UnallowedStringEvent,
-    );
+    expectTypeOf(_UnallowedStringEvent).not.toExtend<Parameters<typeof restrictedBus.on$>[0]>();
     // Anti-Check to validate this test itself
-    // If you uncomment this, the deno linter will complain.
-    // expectAssignable<Parameters<typeof restrictedBus.on$>[0]>(
-    //   _UnallowedStringEvent,
-    // );
+    // If you uncomment this, TypeScript will complain.
+    // expectTypeOf(_UnallowedStringEvent
+    //).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
   });
 
   it("should allow emitting two events extending BusEvent<void> even though one is not in TAllowedEvents", () => {
@@ -212,8 +196,8 @@ describe("EventBus with specified allowed events", () => {
     const ebus = new EventBus<AllowedEvent>();
 
     ebus.emit(new AllowedEvent());
-    expectNotAssignable<AllowedEvent>(new UnallowedEvent());
-    // Uncomment the line below to test manually, the deno linter will complain.
+    expectTypeOf(new UnallowedEvent()).not.toExtend<AllowedEvent>();
+    // Uncomment the line below to test manually, TypeScript will complain.
     // ebus.emit(new UnallowedEvent());
   });
 
@@ -221,7 +205,9 @@ describe("EventBus with specified allowed events", () => {
     const done = pDefer();
     const ebus = new EventBus<PlainEvent>();
     class _UnallowedEvent extends BusEvent<void> {}
-    const listener = ebus.on$(_UnallowedEvent).pipe(take(1), timeout(500))
+    ebus
+      .on$(_UnallowedEvent)
+      .pipe(take(1), timeout(500))
       .subscribe({
         next: () => {
           done.reject(
@@ -236,9 +222,7 @@ describe("EventBus with specified allowed events", () => {
           }
         },
         complete: () => {
-          done.reject(
-            new Error("Expected to receive an event, but got nothing"),
-          );
+          done.reject(new Error("Expected to receive an event, but got nothing"));
         },
       });
 
@@ -254,26 +238,21 @@ describe("EventBus with specified allowed events", () => {
 
     const restrictedBus = new EventBus<AllowedPlainEvent>();
 
-    // Uncomment the line below to test manually, the deno linter will complain.
+    // Uncomment the line below to test manually, TypeScript will complain.
     // restrictedBus.on$(UnallowedPlainEvent);
 
-    expectNotAssignable<Parameters<typeof restrictedBus.on$>[0]>(
-      UnallowedPlainEvent,
-    );
+    expectTypeOf(UnallowedPlainEvent).not.toExtend<Parameters<typeof restrictedBus.on$>[0]>();
 
     // Anti-Check to validate this test itself
-    // If you uncomment this, the deno linter will complain.
-    // expectAssignable<Parameters<typeof restrictedBus.on$>[0]>(
-    //   UnallowedPlainEvent,
-    // );
+    // If you uncomment this, TypeScript will complain.
+    // expectTypeOf(UnallowedPlainEvent
+    //).toExtend<Parameters<typeof restrictedBus.on$>[0]>();
 
     restrictedBus.emit(new AllowedPlainEvent());
 
-    expectNotAssignable<Parameters<typeof restrictedBus.emit>[0]>(
-      new UnallowedPlainEvent(),
-    );
-    expectAssignable<Parameters<typeof restrictedBus.emit>[0]>(
-      new AllowedPlainEvent(),
-    );
+    expectTypeOf(new UnallowedPlainEvent()).not.toExtend<
+      Parameters<typeof restrictedBus.emit>[0]
+    >();
+    expectTypeOf(new AllowedPlainEvent()).toExtend<Parameters<typeof restrictedBus.emit>[0]>();
   });
 });

@@ -1,15 +1,14 @@
-import { EventBusGroup, EventBusRxJS as EventBus } from "@mod";
-import { describe, it } from "@std/testing/bdd";
-import { assertEquals, assertExists } from "@std/assert";
-import { assertError } from "@testutils/assertError.ts";
-import { EventWithPayload, PlainEvent } from "@testdata/events.mock.ts";
+import { EventBusGroup, EventBusRxJS as EventBus } from "../mod.ts";
+import { describe, it, expect } from "vite-plus/test";
+import { assertError } from "./_testutils/assertError.ts";
+import { EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
 import pDefer from "p-defer";
 
 describe(`event-bus-group.test`, () => {
   it(`should be constructed`, () => {
     const eBus = new EventBus();
     const eGroup = new EventBusGroup(eBus);
-    assertExists(eGroup);
+    expect(eGroup).toBeDefined();
   });
 
   it(`should receive PlainEvent in callback (test event registration)`, async () => {
@@ -29,7 +28,7 @@ describe(`event-bus-group.test`, () => {
     const demoEvent = new EventWithPayload({ name: "Bob" });
 
     eGroup.on(EventWithPayload, ({ name }) => {
-      assertEquals(name, demoEvent.payload.name);
+      expect(name).toEqual(demoEvent.payload.name);
     });
 
     eBus.emit(demoEvent);
@@ -99,11 +98,15 @@ describe(`event-bus-group.test`, () => {
     const eGroup = new EventBusGroup(eBus);
     const deferredErrorHandler = pDefer();
 
-    eGroup.on(PlainEvent, () => {
-      throw new Error(`Fake error in callback!`);
-    }, {
-      errorCallback: deferredErrorHandler.resolve,
-    });
+    eGroup.on(
+      PlainEvent,
+      () => {
+        throw new Error(`Fake error in callback!`);
+      },
+      {
+        errorCallback: deferredErrorHandler.resolve,
+      },
+    );
 
     eBus.emit(new PlainEvent());
 

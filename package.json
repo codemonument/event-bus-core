@@ -1,0 +1,39 @@
+{
+  "name": "@codemonument/event-bus-core",
+  "version": "1.2.1",
+  "description": "Typed event buses built on RxJS for Node.js, Bun and Deno.",
+  "license": "MIT",
+  "author": "Codemonument",
+  "repository": "github:codemonument/event-bus-core",
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "types": "./dist/mod.d.mts",
+  "exports": {
+    ".": {
+      "types": "./dist/mod.d.mts",
+      "import": "./dist/mod.mjs"
+    }
+  },
+  "scripts": {
+    "start": "bun example/main.ts",
+    "test": "vp test run",
+    "build": "vp pack",
+    "check": "vp check && tsc --noEmit",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "async-iterator-from-rx": "^1.0.0",
+    "rxjs": "7.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "jsr": "^0.16.1",
+    "p-defer": "4",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0"
+  },
+  "packageManager": "bun@1.4.0"
+}

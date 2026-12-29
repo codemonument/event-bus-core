@@ -2,16 +2,33 @@ name: Publish
 
 on:
   push:
-    # Pattern matched against refs/tags
-    tags:
-      - '*'
+    tags: ["*"]
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # The OIDC ID token is used for authentication with JSR.
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - run: npx jsr publish
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Verify release versions
+        run: |
+          bun -e '
+            const version = require("./package.json").version;
+            if (version !== require("./jsr.json").version || version !== process.env.GITHUB_REF_NAME) {
+              throw new Error("Tag, package.json and jsr.json versions must match");
+            }'
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run test
+      - run: npm publish --dry-run --access public
+      - run: bunx jsr publish
+      - run: npm publish --access public
