@@ -5,3 +5,4 @@ dist/*
 npm
 
 node_modules
+packages/*/dist/

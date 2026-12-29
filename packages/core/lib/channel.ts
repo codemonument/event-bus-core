@@ -39,6 +39,7 @@ export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
     },
 
     emit(value) {
+      if (!listeners.size && !queue.length) return;
       queue.push(value);
       if (queue.length > 1) return;
 

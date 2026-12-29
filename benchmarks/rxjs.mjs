@@ -1,12 +1,12 @@
-import { EventBusRxJS } from "../lib/event-bus/event-bus.rxjs.ts";
+import { EventBusRxJS } from "../packages/rxjs/mod.ts";
 
 // Node's type stripping cannot load the parameter property in BusEvent.
 // on$ uses instanceof and reads payload, so use two distinct JS event classes.
-class Ping {
+export class Ping {
   type = "Ping";
   payload = 1;
 }
-class Pong {
+export class Pong {
   type = "Pong";
   payload = 1;
 }

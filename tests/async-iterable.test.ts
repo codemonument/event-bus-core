@@ -1,5 +1,6 @@
+import { EventBusRxJS } from "../packages/rxjs/mod.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { BusEvent, EventBusRxJS, toAsyncIterable, type Subscribable } from "../mod.ts";
+import { BusEvent, toAsyncIterable, type Subscribable } from "../packages/core/mod.ts";
 
 class Update extends BusEvent<number> {}
 

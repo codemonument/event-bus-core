@@ -28,8 +28,4 @@ memory thresholds.
   can affect the estimate. This measures neither peak allocation nor leaks.
 
 Each cell reports the median of seven batches after two timing warmups or
-one heap warmup. For EventBus or Channel, add a direct-import adapter alongside
-[rxjs.mjs](./rxjs.mjs) and include it in the adapter list in [run.mjs](./run.mjs).
-Each `create(mode)` must return a fresh bus with a standalone `emit()` function
-and `subscribe(listener)` returning a teardown function. Use the same delivery
-semantics and document any filtering implemented by the adapter.
+one heap warmup. The runner compares the legacy RxJS bus, the native EventBus and a Channel with manual instanceof filtering for Hit and Miss.

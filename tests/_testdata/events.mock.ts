@@ -1,4 +1,4 @@
-import { BusEvent } from "../../mod.ts";
+import { BusEvent } from "../../packages/core/mod.ts";
 
 /**
  * For testing events without payload

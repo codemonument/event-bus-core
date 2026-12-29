@@ -1,0 +1,8 @@
+{
+  "name": "@codemonument/event-bus-rxjs",
+  "private": true,
+  "type": "module",
+  "peerDependencies": {
+    "rxjs": "7.8.1"
+  }
+}

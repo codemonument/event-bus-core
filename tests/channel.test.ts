@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createChannel, type Channel, type ChannelOptions } from "../lib/channel.ts";
-import type { Subscribable } from "../lib/subscribable.ts";
+import { createChannel, type Channel, type ChannelOptions } from "../packages/core/mod.ts";
+import type { Subscribable } from "../packages/core/mod.ts";
 
 describe("createChannel", () => {
   it("delivers synchronously in registration order without replay", () => {

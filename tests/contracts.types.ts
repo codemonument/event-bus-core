@@ -1,3 +1,4 @@
+import { EventBusRxJS } from "../packages/rxjs/mod.ts";
 // Checked by tsc in bun run check. Invalid calls must never run under Vitest.
 import type { Observable } from "rxjs";
 import { expectTypeOf } from "vite-plus/test";
@@ -5,11 +6,10 @@ import {
   BusEvent,
   EventBus,
   EventBusGroup,
-  EventBusRxJS,
   type EventualPayload,
   type NewableBusEvent,
   type payloadOf,
-} from "../mod.ts";
+} from "../packages/core/mod.ts";
 import { type DemoPayload, EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
 
 expectTypeOf<EventualPayload<void>>().toEqualTypeOf<void>();

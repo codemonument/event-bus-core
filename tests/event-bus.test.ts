@@ -1,5 +1,6 @@
+import { EventBusRxJS as EventBus } from "../packages/rxjs/mod.ts";
 import { describe, expect, it } from "vite-plus/test";
-import { BusEvent, EventBusRxJS as EventBus } from "../mod.ts";
+import { BusEvent } from "../packages/core/mod.ts";
 import { EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
 
 describe("EventBus.on$", () => {

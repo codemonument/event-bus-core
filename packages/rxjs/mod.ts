@@ -1,4 +1,4 @@
-import type { Unsubscribe } from "../subscribable.ts";
+import type { Unsubscribe } from "../core/mod.ts";
 import { filter, map, type Observable, Subject } from "rxjs";
 import type {
   AnyBusEvent,
@@ -6,8 +6,8 @@ import type {
   EventualPayload,
   NewableBusEvent,
   payloadOf,
-} from "./bus-event.base.ts";
-import { type AsyncIterableOptions, toAsyncIterable } from "../adapters/async-iterable.ts";
+} from "../core/mod.ts";
+import { type AsyncIterableOptions, toAsyncIterable } from "../core/lib/adapters/async-iterable.ts";
 
 /**
  * @type TAllowedEvents

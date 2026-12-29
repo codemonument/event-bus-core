@@ -8,5 +8,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["mod.ts", "lib", "example", "tests", "vite.config.ts"]
+  "include": ["packages", "example", "tests", "vite.config.ts"]
 }

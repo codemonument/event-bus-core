@@ -1,6 +1,7 @@
+import { EventBusRxJS as EventBus } from "../packages/rxjs/mod.ts";
 import { config } from "rxjs";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { defaultErrorCallback, EventBusGroup, EventBusRxJS as EventBus } from "../mod.ts";
+import { defaultErrorCallback, EventBusGroup } from "../packages/core/mod.ts";
 import { EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
 
 describe("EventBusGroup", () => {

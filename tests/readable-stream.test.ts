@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { toReadableStream } from "../lib/adapters/readable-stream.ts";
-import type { Subscribable } from "../lib/subscribable.ts";
+import { toReadableStream } from "../packages/core/mod.ts";
+import type { Subscribable } from "../packages/core/mod.ts";
 
 function makeSource<T>() {
   const stop = vi.fn();

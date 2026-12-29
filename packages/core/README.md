@@ -1,0 +1,63 @@
+# @codemonument/event-bus-core
+
+Typed synchronous events for Node.js, Bun, Deno and browsers. The core has no runtime dependencies.
+
+```ts
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Message extends BusEvent<string, "message"> {}
+class Closed extends BusEvent<void, "closed"> {}
+
+const bus = new EventBus<Message | Closed>();
+const off = bus.on(Message, text => console.log(text));
+bus.once(Closed, () => console.log("Closed"));
+bus.emit(new Message("Hello"));
+off();
+bus.emit(new Closed());
+```
+
+Use a unique second type argument (brand) to distinguish classes with identical payloads
+at compile time. At runtime, `on` and `once` use `instanceof` and include subclasses.
+`subscribe` receives every complete event. Each registration returns its own idempotent
+cleanup function. Use `new EventBusGroup(bus)` to manage multiple callbacks with
+`group.on(...)` and `group.unsubscribeAll()`.
+
+## Dispatch
+
+Listeners run in registration order. A nested `emit` queues the event and returns.
+The outermost call drains the queue synchronously, so all listeners see events in
+the same order. New listeners join on the next event. Removing a listener before
+its turn skips it. There is no replay. Avoid cycles that continuously emit new events.
+
+Synchronous listener exceptions go to `onListenerError(error, event)` in the
+constructor options, or to `console.error` by default. Remaining listeners still run.
+Handle rejected promises in the listener itself.
+
+## Channels and streams
+
+Use a channel for values that don't need class-based routing.
+
+```ts
+import { createChannel, toAsyncIterable, toReadableStream } from "@codemonument/event-bus-core";
+
+const levels = createChannel<number>();
+const reader = toReadableStream(levels, { capacity: 1, overflow: "drop-oldest" }).getReader();
+levels.emit(42);
+console.log((await reader.read()).value);
+await reader.cancel();
+
+const iterator = toAsyncIterable(levels)[Symbol.asyncIterator]();
+levels.emit(43);
+console.log((await iterator.next()).value);
+await iterator.return?.();
+```
+
+Both adapters accept any `Subscribable<T>`, including an EventBus. Web Streams
+subscribe on construction. Async iterables subscribe separately for each iterator.
+Cancel the stream or break out of the loop to release the subscription.
+Pass an AbortSignal as `signal` to stop with the abort reason.
+
+Each reader buffers up to `capacity` unread values (default 256). On overflow,
+`"error"` clears the buffer, unsubscribes and reports a RangeError.
+`"drop-oldest"` retains the newest values and `"drop-newest"` ignores incoming
+values until space is available. These policies cannot slow down the producer.

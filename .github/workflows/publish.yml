@@ -22,8 +22,8 @@ jobs:
       - name: Verify release versions
         run: |
           bun -e '
-            const version = require("./package.json").version;
-            if (version !== require("./jsr.json").version || version !== process.env.GITHUB_REF_NAME) {
+            const version = require("./packages/core/package.json").version;
+            if (version !== require("./packages/core/jsr.json").version || version !== process.env.GITHUB_REF_NAME) {
               throw new Error("Tag, package.json and jsr.json versions must match");
             }'
       - run: bun install --frozen-lockfile
@@ -32,5 +32,8 @@ jobs:
       - run: bun run test:bundle
       - run: bun run check:package
       - run: npm publish --dry-run --access public
+        working-directory: packages/core
       - run: bunx jsr publish
+        working-directory: packages/core
       - run: npm publish --access public
+        working-directory: packages/core

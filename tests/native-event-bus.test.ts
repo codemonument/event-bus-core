@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { BusEvent, EventBus, EventBusGroup, toAsyncIterable } from "../mod.ts";
+import { BusEvent, EventBus, EventBusGroup, toAsyncIterable } from "../packages/core/mod.ts";
 
 class Message extends BusEvent<string> {}
 class Reply extends Message {}

@@ -1,11 +1,17 @@
-import { BusEvent, EventBusRxJS } from "@codemonument/event-bus-core";
+import {
+  BusEvent,
+  EventBus,
+  createChannel,
+  toAsyncIterable,
+  toReadableStream,
+} from "@codemonument/event-bus-core";
 
 class Message extends BusEvent<string, "message"> {}
 class Other extends BusEvent<string, "other"> {}
 
-const bus = new EventBusRxJS<Message>();
+const bus = new EventBus<Message>();
 const received: string[] = [];
-bus.on$(Message).subscribe((payload) => received.push(payload));
+bus.on(Message, (payload) => received.push(payload));
 bus.emit(new Message("hello"));
 if (received.length !== 1 || received[0] !== "hello") {
   throw new Error("Expected one message from the installed package");
@@ -13,3 +19,13 @@ if (received.length !== 1 || received[0] !== "hello") {
 
 // @ts-expect-error The emitted declarations must preserve the event brand.
 bus.emit(new Other("wrong brand"));
+
+const values = createChannel<number>();
+const reader = toReadableStream(values).getReader();
+const iterator = toAsyncIterable(values)[Symbol.asyncIterator]();
+values.emit(42);
+if ((await reader.read()).value !== 42 || (await iterator.next()).value !== 42) {
+  throw new Error("Expected both adapters to receive the same value");
+}
+await reader.cancel();
+await iterator.return?.();

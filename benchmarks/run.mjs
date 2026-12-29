@@ -1,3 +1,4 @@
+import { native, channel } from "./native.mjs";
 import assert from "node:assert/strict";
 import { rxjs } from "./rxjs.mjs";
 
@@ -77,7 +78,7 @@ function memory(adapter, count) {
 console.log(
   `Node ${process.version} · ${process.platform} ${process.arch} · V8 ${process.versions.v8}\n`,
 );
-for (const adapter of [rxjs]) {
+for (const adapter of [rxjs, native, channel]) {
   console.log(`## ${adapter.name}\n`);
   console.log(
     "| Listeners | All ns/emit | Hit ns/emit | Miss ns/emit | Subscribe + unsubscribe ns/pair | Live heap B/bus |",
