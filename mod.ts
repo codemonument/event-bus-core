@@ -7,8 +7,8 @@
 export * from "./lib/event-bus/event-bus.rxjs.ts";
 export * from "./lib/event-bus/bus-event.base.ts";
 
-// Export EventBusRxJS
-export * from "./lib/event-bus/event-bus.rxjs.ts";
+export * from "./lib/subscribable.ts";
+export * from "./lib/adapters/async-iterable.ts";
 
 // Event-Bus-Group Section
 export * from "./lib/event-bus-group/event-bus-group.ts";

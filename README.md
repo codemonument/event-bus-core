@@ -28,6 +28,8 @@ Use Bun and Node.js 24. Run `bun install --frozen-lockfile`, then
 `bun run check` for formatting, lint and type checks, `bun run test` for Vitest,
 `bun run start` for the example and `bun run build` for the ESM build and declarations.
 
+Run `bun run test:bundle` to verify that importing only the async adapter excludes RxJS from a browser bundle.
+
 ## Releases
 
 Configure npm Trusted Publishing for the GitHub Actions workflow `publish.yml`
@@ -77,6 +79,42 @@ bus.emit(new EventWithPayload({ value: 10 }));
 sub1.unsubscribe();
 sub2.unsubscribe();
 ```
+
+## Reading events asynchronously
+
+```ts
+import { BusEvent, EventBusRxJS } from "@codemonument/event-bus-core";
+
+class Update extends BusEvent<number> {}
+const bus = new EventBusRxJS<Update>();
+const updates = bus.eventStreamAsAsyncIterable({ capacity: 64 });
+
+async function readOne() {
+  for await (const event of updates) {
+    console.log(event.payload);
+    break;
+  }
+}
+
+const reading = readOne();
+bus.emit(new Update(1));
+await reading;
+```
+
+Each loop subscribes when it creates its iterator. There is no replay of earlier events.
+Every iterator buffers up to 256 unread events by default and delivers them in order.
+Choose a positive safe integer for `capacity`. The `overflow` option controls a full buffer.
+
+- `"error"` (default) unsubscribes, clears the queue and rejects the next read with a `RangeError`.
+- `"drop-oldest"` makes room for the incoming event by discarding the oldest buffered event.
+- `"drop-newest"` ignores the incoming event.
+
+Pass an `AbortSignal` as `signal` to cancel. Pending reads (or the next read when idle)
+reject with the abort reason. Later reads return `done: true`. Leaving a loop with
+`break` releases its subscription. For manual iteration, call `return()` when done.
+
+For other push sources, import `toAsyncIterable(source, options)` from the same package.
+The source must implement `Subscribable<T>`, where `subscribe(listener)` returns a cleanup function.
 
 ## CAUTION: Use Branding for BusEvents with same payload type!
 

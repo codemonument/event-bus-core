@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 - 2026-12-29
+
+- Replace async-iterator-from-rx to preserve bursts while async consumers are busy.
+  Each iterator subscribes on creation and buffers 256 events by default. Overflow
+  now ends the iterator with a RangeError unless a drop policy is selected.
+- Add capacity, overflow and AbortSignal options to eventStreamAsAsyncIterable(),
+  and export toAsyncIterable() for Subscribable sources.
+
 ## 1.2.1 - 2026-12-29
 
 - Resume npm releases with ESM and TypeScript declarations alongside JSR.

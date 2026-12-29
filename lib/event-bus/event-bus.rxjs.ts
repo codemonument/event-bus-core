@@ -6,7 +6,7 @@ import type {
   NewableBusEvent,
   payloadOf,
 } from "./bus-event.base.ts";
-import { asyncIteratorFromRx } from "async-iterator-from-rx";
+import { type AsyncIterableOptions, toAsyncIterable } from "../adapters/async-iterable.ts";
 
 /**
  * @type TAllowedEvents
@@ -80,7 +80,7 @@ export class EventBusRxJS<TAllowedEvents extends AnyBusEvent = AnyBusEvent> {
 
   /**
    * @returns The whole eventStream as async iterable.
-   *          This is useful for using the event stream in for-await-of loops.
+   * Each iterator subscribes independently and buffers up to 256 events by default.
    *
    * @example
    * ```ts
@@ -90,8 +90,15 @@ export class EventBusRxJS<TAllowedEvents extends AnyBusEvent = AnyBusEvent> {
    * }
    * ```
    */
-  public eventStreamAsAsyncIterable(): AsyncIterable<TAllowedEvents> {
-    const iteratorStream = asyncIteratorFromRx(this.eventStream);
-    return iteratorStream;
+  public eventStreamAsAsyncIterable(options?: AsyncIterableOptions): AsyncIterable<TAllowedEvents> {
+    return toAsyncIterable<TAllowedEvents>(
+      {
+        subscribe: (listener) => {
+          const subscription = this.eventStream.subscribe(listener);
+          return () => subscription.unsubscribe();
+        },
+      },
+      options,
+    );
   }
 }
