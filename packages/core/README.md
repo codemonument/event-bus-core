@@ -2,6 +2,19 @@
 
 Typed synchronous events for Node.js, Bun, Deno and browsers. The core has no runtime dependencies.
 
+## When to use Core
+
+Use a channel for a single stream of live values, a typed bus for related domain
+events, or an open bus for plugins that introduce their own events. Define each
+event alongside its producer and import the same class in consumers. Its references
+are searchable and distinct classes can share a name without colliding at runtime.
+
+Keep dispatch in one JavaScript runtime. Workers, tabs and network peers need a
+transport and an explicit message format. Structured cloning loses class identity.
+Recreate events with local constructors after validating incoming data. Treat
+`event.type` as a diagnostic name because minifiers can change it. Use a durable
+queue or log when consumers need retries or replay.
+
 ## Install
 
 ```sh
@@ -56,6 +69,34 @@ calling the listener. Groups still use `unsubscribeAll()` for joint cleanup.
 Existing one-argument `Subscribable<T>` sources remain compatible. They may ignore
 options, so groups and stream adapters handle cancellation themselves.
 
+## Sharing handlers and extending a host
+
+Register the same function explicitly for each supported event. This keeps both
+subscriptions visible in reference searches and lets you remove them independently.
+
+```ts
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+
+type User = { id: string };
+class Created extends BusEvent<User, "users.created"> {}
+class Deleted extends BusEvent<User, "users.deleted"> {}
+
+const users = new EventBus<Created | Deleted>();
+const audit = (user: User) => console.log(user.id);
+const stopCreated = users.on(Created, audit);
+const stopDeleted = users.on(Deleted, audit);
+users.emit(new Created({ id: "42" }));
+stopCreated();
+stopDeleted();
+```
+
+For a plugin platform, the host can expose `new EventBus()` without enumerating
+every future event. Plugins still get typed payloads from `on(Created, audit)`.
+Share the constructor from a common module. Loading a second copy can break matching.
+
+Advanced use: register a base class when the handler should also receive **future**
+subclasses. When tracing an event, check base-class listeners and `subscribe` too.
+
 ## Dispatch
 
 Listeners run in registration order. A nested `emit` queues the event and returns.
@@ -95,3 +136,24 @@ Each reader buffers up to `capacity` unread values (default 256). On overflow,
 `"error"` clears the buffer, unsubscribes and reports a RangeError.
 `"drop-oldest"` retains the newest values and `"drop-newest"` ignores incoming
 values until space is available. These policies cannot slow down the producer.
+
+
+## Testing listener failures
+
+A successful return from `emit` does not prove that every callback succeeded.
+Collect synchronous errors and assert **after** dispatch. Throwing inside the error
+handler is also isolated. Handle rejected promises separately in your async code.
+
+```ts
+import { deepStrictEqual } from "node:assert";
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Saved extends BusEvent<string, "saved"> {}
+const errors: unknown[] = [];
+const seen: string[] = [];
+const bus = new EventBus<Saved>({ onListenerError: error => errors.push(error) });
+bus.on(Saved, id => seen.push(id));
+bus.emit(new Saved("42"));
+deepStrictEqual(errors, []);
+deepStrictEqual(seen, ["42"]);
+```
