@@ -1,10 +1,10 @@
-import type { Subscribable, Unsubscribe } from "../subscribable.ts";
+import type { Subscribable, SubscribeOptions, Unsubscribe } from "../subscribable.ts";
 import type { AnyBusEvent } from "../event-bus/bus-event.base.ts";
 import { defaultErrorCallback, type EventGroupErrorCallback } from "./event-group-callback.type.ts";
 
 /** Collect registrations on one event source for joint cleanup. */
 export class EventBusGroup<Allowed extends AnyBusEvent = AnyBusEvent> {
-  private subscriptions: Unsubscribe[] = [];
+  private subscriptions = new Set<Unsubscribe>();
 
   constructor(
     private bus: Subscribable<Allowed>,
@@ -21,14 +21,17 @@ export class EventBusGroup<Allowed extends AnyBusEvent = AnyBusEvent> {
   public on<E extends Allowed>(
     typeFilter: abstract new (...args: never[]) => E,
     callback: (payload: E["payload"]) => void,
-    options?: {
+    options?: SubscribeOptions & {
       callbackContext?: unknown;
       errorCallback?: EventGroupErrorCallback;
     },
   ): void {
+    // Manage abort here so sources with only subscribe(listener) also work.
+    const signal = options?.signal;
+    if (signal?.aborted) return;
     const callCtx = options?.callbackContext ?? null;
     const off = this.bus.subscribe((event) => {
-      if (!(event instanceof typeFilter)) return;
+      if (signal?.aborted || !(event instanceof typeFilter)) return;
       try {
         callback.call(callCtx, event.payload);
       } catch (error) {
@@ -40,10 +43,19 @@ export class EventBusGroup<Allowed extends AnyBusEvent = AnyBusEvent> {
         this.eventGroupErrorCallback.call(callCtx, error);
       }
     });
-    this.subscriptions.push(off);
+    const remove = () => {
+      if (!this.subscriptions.delete(remove)) return;
+      signal?.removeEventListener("abort", remove);
+      off();
+    };
+    this.subscriptions.add(remove);
+    // A synchronous source may have aborted inside subscribe().
+    if (signal?.aborted) remove();
+    else signal?.addEventListener("abort", remove, { once: true });
   }
 
   public unsubscribeAll(): void {
-    for (const off of this.subscriptions.splice(0)) off();
+    const snapshot = [...this.subscriptions];
+    for (const off of snapshot) off();
   }
 }

@@ -34,6 +34,28 @@ at compile time. At runtime, `on` and `once` use `instanceof` and include subcla
 cleanup function. Use `new EventBusGroup(bus)` to manage multiple callbacks with
 `group.on(...)` and `group.unsubscribeAll()`.
 
+## Cancelling subscriptions
+
+Pass `{ signal }` as the last argument to `channel.subscribe`, `bus.subscribe`,
+`bus.on`, `bus.once` or `group.on` to stop registrations together.
+
+```ts
+const controller = new AbortController();
+const { signal } = controller;
+const stop = bus.on(Message, text => console.log(text), { signal });
+bus.once(Closed, () => console.log("Closed"), { signal });
+stop(); // Remove just the Message listener.
+controller.abort(); // Cancel any remaining registrations using this signal.
+```
+
+An already aborted signal skips registration. Aborting silently skips listeners
+still waiting for their turn, including on queued events. Manual cleanup remains
+safe after abort. Cleanup detaches the abort handler, and `once` does so before
+calling the listener. Groups still use `unsubscribeAll()` for joint cleanup.
+
+Existing one-argument `Subscribable<T>` sources remain compatible. They may ignore
+options, so groups and stream adapters handle cancellation themselves.
+
 ## Dispatch
 
 Listeners run in registration order. A nested `emit` queues the event and returns.

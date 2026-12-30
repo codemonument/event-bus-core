@@ -40,9 +40,18 @@ export class EventBusRxJS<Allowed extends AnyBusEvent = AnyBusEvent>
     this.events.next(event);
   }
 
-  subscribe(listener: (event: Allowed) => void): Unsubscribe {
+  subscribe(
+    listener: (event: Allowed) => void,
+    { signal }: { signal?: AbortSignal } = {},
+  ): Unsubscribe {
+    if (signal?.aborted) return () => {};
     const subscription = this.events.subscribe(listener);
-    return () => subscription.unsubscribe();
+    const off = () => subscription.unsubscribe();
+    if (signal) {
+      signal.addEventListener("abort", off, { once: true });
+      subscription.add(() => signal.removeEventListener("abort", off));
+    }
+    return off;
   }
 
   on$<E extends Allowed>(type: EventClass<E>): Observable<E["payload"]> {
