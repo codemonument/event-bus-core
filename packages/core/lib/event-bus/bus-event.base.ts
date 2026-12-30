@@ -53,7 +53,7 @@ export type EventualPayload<P> = P extends void ? void : P;
 export abstract class BusEvent<TPayload, TBrand = unknown> {
   // This property will be filled with the name of the class extending this base
   public readonly type: string = this.constructor.name;
-  protected readonly __brand!: TBrand;
+  declare protected readonly __brand: TBrand;
   constructor(public readonly payload: EventualPayload<TPayload>) {}
 }
 
