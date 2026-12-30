@@ -36,6 +36,10 @@ Use `on$(Type)` for typed payloads or `eventStreamAsObservable()` for whole even
 Each RxJS subscription attaches one listener. Completing a pipeline or unsubscribing
 removes it. The native bus keeps its FIFO order for nested emissions.
 
+`EventBusRxJS.subscribe(listener, { signal })` accepts an optional AbortSignal and
+returns a cleanup function. An already aborted signal skips registration. For
+RxJS Observables such as `on$(Type)`, use the usual RxJS subscription cleanup.
+
 ## Migrating from 1.x
 
 To preserve immediate nested emissions and RxJS error reporting, import

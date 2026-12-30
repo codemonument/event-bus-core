@@ -116,3 +116,17 @@ expectTypeOf(toObservable(native)).toEqualTypeOf<Observable<Allowed>>();
 adapted.on$(StringEvent);
 // @ts-expect-error Equal payloads do not override the brand.
 withRxJS(nativeBranded).on$(Stopped);
+
+nativeBranded.on(Started, (payload) => expectTypeOf(payload).toEqualTypeOf<void>());
+nativeBranded.emit(new Started());
+// @ts-expect-error Identical payloads cannot bypass the allowed event brand.
+nativeBranded.emit(new Stopped());
+// @ts-expect-error Regular listeners must respect the same restriction as once.
+nativeBranded.on(Stopped, () => {});
+
+const pluginHost = new EventBus();
+pluginHost.emit(new Started());
+pluginHost.emit(new Stopped());
+pluginHost.on(EventWithPayload, (payload) => expectTypeOf(payload).toEqualTypeOf<DemoPayload>());
+// @ts-expect-error An open host still checks each listener against its event payload.
+pluginHost.on(EventWithPayload, (payload: number) => payload.toFixed());

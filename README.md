@@ -6,7 +6,7 @@ The [1.x guide](docs/v1.md) covers the original RxJS API.
 ```ts
 import { BusEvent, EventBus } from "@codemonument/event-bus-core";
 
-class Connected extends BusEvent<string> {}
+class Connected extends BusEvent<string, "connected"> {}
 const bus = new EventBus<Connected>();
 const off = bus.on(Connected, name => console.log(name));
 bus.emit(new Connected("Ada"));
@@ -21,6 +21,31 @@ off();
 For callback consumers, replace `new EventBusRxJS()` with `new EventBus()`,
 `bus.on$(Type).subscribe(fn)` with `bus.on(Type, fn)`, and `sub.unsubscribe()` with
 `off()`. Nested emissions now run in FIFO order. Use `toAsyncIterable(bus)` for a full event stream.
+
+## Why use Event Bus Core?
+
+Define events in the modules that own them. Import the same class at the producer
+and the listener. Editors can auto-import it, jump to its definition, find direct
+references and rename it across modules. A class gives maintainers and coding agents
+one place to look for the payload contract and its documentation. Independent
+classes with the same name stay separate at runtime.
+
+- **One value type** — use `createChannel<T>()` for store notifications or progress updates.
+- **Known domain events** — use `new EventBus<Created | Deleted>()` to constrain producers and listeners. Give each class a distinct brand for type checking.
+- **Open plugin host** — create `new EventBus()` once in the host. Plugins can introduce events without editing a central registry. Share the bus instance and the event constructors between participants.
+- **Multiple consumers** — nested emits wait for the current synchronous dispatch to finish. A throwing listener is reported and the others keep running. Use async iteration, Web Streams or the optional RxJS adapter when consumers need different ways to read the same source.
+
+### Where it fits
+
+Use Core for live, in-process notifications within one JavaScript runtime.
+For workers, tabs, sockets or separate processes, use a transport with stable
+message IDs and validated payloads. Reconstruct local events at the boundary.
+Structured cloning loses the prototype, duplicate module copies can have distinct
+constructors, and minification can change `event.type`. For durable delivery,
+retries or replay, use a queue or event log. If a caller needs to await a result,
+use a request/response API. Synchronous dispatch does not await listener promises.
+
+See the [design decisions and roadmap](docs/product.md) for the reasoning behind these choices.
 
 ## Development
 

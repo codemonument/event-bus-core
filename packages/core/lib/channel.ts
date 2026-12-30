@@ -29,13 +29,17 @@ export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
   }
 
   return {
-    subscribe(listener) {
+    subscribe(listener, { signal } = {}) {
+      if (signal?.aborted) return () => {};
+
       // Each registration has its own identity, even for the same listener.
       const registration = (value: T) => listener(value);
       listeners.add(registration);
-      return () => {
-        listeners.delete(registration);
-      };
+      function off() {
+        if (listeners.delete(registration)) signal?.removeEventListener("abort", off);
+      }
+      signal?.addEventListener("abort", off, { once: true });
+      return off;
     },
 
     emit(value) {
