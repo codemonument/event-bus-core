@@ -38,7 +38,7 @@ function makeSource<T>() {
   return {
     source,
     listeners,
-    emit(value: T) {
+    emit: (value: T) => {
       for (const listener of listeners) listener(value);
     },
   };

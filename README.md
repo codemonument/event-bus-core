@@ -51,10 +51,10 @@ See the [design decisions and roadmap](docs/product.md) for the reasoning behind
 
 Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same checks as CI.
 
-- `bun run check` checks formatting, lint and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
+- `bun run check` runs `vp check` for formatting, type-aware linting and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
 - `bun run test` runs the runtime tests with Vitest.
 - `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
-- `bun run check:package` builds and packs both npm packages, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
+- `bun run check:package` builds and packs both npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
 
 Use `bun run start` for the example and `bun run build` for the ESM build and declarations.
 

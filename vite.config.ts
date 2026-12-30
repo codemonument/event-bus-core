@@ -17,5 +17,9 @@ export default defineConfig({
     },
   },
   fmt: { ignorePatterns: ["**/dist/**", "*.md"] },
-  lint: { ignorePatterns: ["**/dist/**"] },
+  lint: {
+    options: { typeAware: true, typeCheck: true },
+    // check:package compiles these against the packed artifacts with tsc.
+    ignorePatterns: ["**/dist/**", "scripts/consumer.mts", "scripts/consumer-rxjs.mts"],
+  },
 });

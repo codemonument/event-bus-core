@@ -1,6 +1,6 @@
 import { withRxJS, toObservable } from "../packages/rxjs/mod.ts";
 import { EventBusRxJS } from "../packages/rxjs/mod.ts";
-// Checked by tsc in bun run check. Invalid calls must never run under Vitest.
+// Checked by vp check. Invalid calls must never run under Vitest.
 import type { Observable } from "rxjs";
 import { expectTypeOf } from "vite-plus/test";
 import {
