@@ -1,4 +1,5 @@
 export * from "./lib/event-bus/bus-event.base.ts";
+export { defineEvent } from "./lib/event-bus/define-event.ts";
 
 export * from "./lib/subscribable.ts";
 export { toAsyncIterable, type AsyncIterableOptions } from "./lib/adapters/async-iterable.ts";

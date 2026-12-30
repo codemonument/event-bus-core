@@ -18,13 +18,16 @@ union. Both deliver live values within one JavaScript runtime without replay.
 Export the class from its owning module and import that same constructor in
 producers and listeners. Use distinct literal brands for events with the same
 payload shape. TypeScript is structural, so reused brands can still collide.
-Runtime routing uses `instanceof` and includes subclasses.
+Runtime routing uses `instanceof` and includes subclasses. Use `BusEvent<P, Brand>`
+for a type-only brand. When callers also need a stable runtime ID, use
+`defineEvent` and keep the literal unchanged across class renames. Read it
+from `Saved.id` or `event.id`.
 
 ```ts
-import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+import { defineEvent, EventBus } from "@codemonument/event-bus-core";
 
-class Saved extends BusEvent<string, "draft.saved"> {}
-class Deleted extends BusEvent<string, "draft.deleted"> {}
+class Saved extends defineEvent("draft.saved")<string> {}
+class Deleted extends defineEvent("draft.deleted")<string> {}
 
 const errors: unknown[] = [];
 const drafts = new EventBus<Saved | Deleted>({

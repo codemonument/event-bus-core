@@ -9,7 +9,7 @@ mkdir -p "$package"
 archive=$(npm pack ./packages/core --silent --ignore-scripts --pack-destination "$consumer")
 tar -xzf "$consumer/$archive" -C "$package" --strip-components=1
 cp scripts/consumer.mts "$consumer/"
-tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$consumer/out" "$consumer/consumer.mts"
+tsc --ignoreConfig --strict --module NodeNext --target ES2022 --declaration --outDir "$consumer/out" "$consumer/consumer.mts"
 node "$consumer/out/consumer.mjs"
 
 # Install the optional adapter only after exercising the core in isolation.

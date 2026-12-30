@@ -69,6 +69,31 @@ calling the listener. Groups still use `unsubscribeAll()` for joint cleanup.
 Existing one-argument `Subscribable<T>` sources remain compatible. They may ignore
 options, so groups and stream adapters handle cancellation themselves.
 
+## Stable event IDs
+
+Use `defineEvent` when you need a readable ID that survives class renames and
+minification. The same literal brands the event and discriminates unions.
+
+```ts
+import { defineEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Saved extends defineEvent("draft.saved")<string> {}
+class Closed extends defineEvent("draft.closed") {}
+
+const drafts = new EventBus<Saved | Closed>();
+drafts.subscribe(event => {
+  if (event.id === Saved.id) console.log(event.payload.toUpperCase());
+});
+drafts.emit(new Saved("abc"));
+drafts.emit(new Closed());
+```
+
+The payload defaults to `void`. Subclasses inherit the ID. Choose distinct IDs
+for unrelated events since TypeScript can accept matching IDs and payloads.
+Listeners still match by `instanceof`, even when IDs coincide. The diagnostic
+`event.type` remains the class name by default. An ID alone does not validate
+incoming data or restore a cloned instance.
+
 ## Sharing handlers and extending a host
 
 Register the same function explicitly for each supported event. This keeps both

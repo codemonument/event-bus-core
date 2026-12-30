@@ -1,5 +1,6 @@
 import {
   BusEvent,
+  defineEvent,
   EventBus,
   createChannel,
   toAsyncIterable,
@@ -29,3 +30,8 @@ if ((await reader.read()).value !== 42 || (await iterator.next()).value !== 42) 
 }
 await reader.cancel();
 await iterator.return?.();
+
+export class Saved extends defineEvent("draft.saved")<string> {}
+const saved = new Saved("42");
+const id: "draft.saved" = saved.id;
+if (Saved.id !== id || id !== "draft.saved") throw new Error("Missing stable event ID");

@@ -5,6 +5,7 @@ import { build } from "vite-plus";
 // Check the published entry point as a browser consumer would import it.
 for (const name of [
   "EventBus",
+  "defineEvent",
   "EventBusGroup",
   "createChannel",
   "toAsyncIterable",
