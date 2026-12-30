@@ -47,6 +47,18 @@ use a request/response API. Synchronous dispatch does not await listener promise
 
 See the [design decisions and roadmap](docs/product.md) for the reasoning behind these choices.
 
+## Agent Skills
+
+The npm packages include separate consumer skills for [Core](packages/core/skills/event-bus-core/SKILL.md)
+and [RxJS](packages/rxjs/skills/event-bus-rxjs/SKILL.md). Run these commands in a
+consumer project for the packages you have installed.
+
+```sh
+npx @tanstack/intent@0.5.7 list
+npx @tanstack/intent@0.5.7 load @codemonument/event-bus-core#event-bus-core
+npx @tanstack/intent@0.5.7 load @codemonument/event-bus-rxjs#event-bus-rxjs
+```
+
 ## Development
 
 Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same checks as CI.
@@ -55,6 +67,11 @@ Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same chec
 - `bun run test` runs the runtime tests with Vitest.
 - `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
 - `bun run check:package` builds and packs both npm packages, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
+  The same check runs `intent list --json` and `intent load` in the temporary consumer
+  populated from both npm tarballs. It verifies the loaded files and package versions,
+  then compiles each TypeScript example as a separate strict NodeNext module against
+  the packed declarations. This also covers TypeScript 7, whose compiler API the
+  pinned Intent validator cannot use.
 
 Use `bun run start` for the example and `bun run build` for the ESM build and declarations.
 
@@ -76,7 +93,8 @@ and repository link before publishing a new package.
 
 1. Review `bun run changeset:status` on a clean main branch.
 2. Run `bun run changeset:version`. Review the changelogs, npm versions,
-   JSR manifests and peer ranges.
+   JSR manifests, peer ranges and automatically synchronized skill metadata
+   (`metadata.library_version`). Review the guidance against any changed APIs.
 3. Run the CI checks above. In each changed package directory run
    `npm pack --dry-run` and `bunx jsr publish --dry-run`. Commit the release files.
 4. Push a bare version tag for Core (e.g. `2.0.0`). After its publish workflow

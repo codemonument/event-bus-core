@@ -46,3 +46,14 @@ To preserve immediate nested emissions and RxJS error reporting, import
 `EventBusRxJS` from this package and keep importing `BusEvent` and
 `EventBusGroup` from Core. Existing `on$()`, `emit()`, `eventStream$`,
 `eventStreamAsObservable()` and `eventStreamAsAsyncIterable()` calls still work.
+
+## Agent Skill
+
+The npm package includes [event-bus-rxjs](skills/event-bus-rxjs/SKILL.md).
+From a project with this package installed, use [TanStack Intent](https://tanstack.com/intent/latest/docs/overview)
+to find and load the guidance for your installed version.
+
+```sh
+npx @tanstack/intent@0.5.7 list
+npx @tanstack/intent@0.5.7 load @codemonument/event-bus-rxjs#event-bus-rxjs
+```

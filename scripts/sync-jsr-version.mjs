@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 
 for (const [dir, config] of [
@@ -18,4 +19,8 @@ for (const [dir, config] of [
     jsr.imports.rxjs = `npm:rxjs@${pkg.peerDependencies.rxjs}`;
   }
   await writeFile(path + config, JSON.stringify(jsr));
+  execFileSync("intent", ["maintainer", "validate", "skills", "--set-version", pkg.version], {
+    cwd: path,
+    stdio: "inherit",
+  });
 }

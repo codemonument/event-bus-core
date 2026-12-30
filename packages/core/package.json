@@ -2,12 +2,16 @@
   "name": "@codemonument/event-bus-core",
   "version": "2.0.0",
   "description": "Typed synchronous events, channels, async iterators and Web Streams.",
+  "keywords": [
+    "tanstack-intent"
+  ],
   "license": "MIT",
   "author": "Codemonument",
   "repository": "github:codemonument/event-bus-core",
   "files": [
     "dist",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "skills"
   ],
   "type": "module",
   "sideEffects": false,

@@ -22,3 +22,6 @@ cp scripts/consumer-rxjs.mts "$consumer/"
 tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$consumer/out" "$consumer/consumer-rxjs.mts"
 node "$consumer/out/consumer-rxjs.mjs"
 bun "$consumer/out/consumer-rxjs.mjs"
+
+bun scripts/check-skills.mjs "$consumer"
+tsc --ignoreConfig --strict --module NodeNext --target ES2022 --noEmit "$consumer"/skill-*.mts

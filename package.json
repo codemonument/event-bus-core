@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
+    "@tanstack/intent": "0.5.7",
     "@types/node": "^26.6.12",
     "jsr": "^0.16.1",
     "rxjs": "7.8.2",

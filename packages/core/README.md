@@ -157,3 +157,14 @@ bus.emit(new Saved("42"));
 deepStrictEqual(errors, []);
 deepStrictEqual(seen, ["42"]);
 ```
+
+## Agent Skill
+
+The npm package includes [event-bus-core](skills/event-bus-core/SKILL.md).
+From a project with this package installed, use [TanStack Intent](https://tanstack.com/intent/latest/docs/overview)
+to find and load the guidance for your installed version.
+
+```sh
+npx @tanstack/intent@0.5.7 list
+npx @tanstack/intent@0.5.7 load @codemonument/event-bus-core#event-bus-core
+```

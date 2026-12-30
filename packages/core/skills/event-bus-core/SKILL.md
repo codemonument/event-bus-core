@@ -1,0 +1,89 @@
+---
+name: event-bus-core
+description: Use when adding or refactoring typed events, managing listener lifetimes, debugging nested dispatch, or buffering live values with @codemonument/event-bus-core.
+metadata:
+  type: core
+  library: "@codemonument/event-bus-core"
+  library_version: "2.0.0"
+---
+
+# Event Bus Core
+
+Use `createChannel<T>()` for one value type. Use `new EventBus()` when plugins
+can introduce new event classes. For a known domain, constrain the bus with a
+union. Both deliver live values within one JavaScript runtime without replay.
+
+## Add or change a domain event
+
+Export the class from its owning module and import that same constructor in
+producers and listeners. Use distinct literal brands for events with the same
+payload shape. TypeScript is structural, so reused brands can still collide.
+Runtime routing uses `instanceof` and includes subclasses.
+
+```ts
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Saved extends BusEvent<string, "draft.saved"> {}
+class Deleted extends BusEvent<string, "draft.deleted"> {}
+
+const errors: unknown[] = [];
+const drafts = new EventBus<Saved | Deleted>({
+  onListenerError: error => errors.push(error),
+});
+const audit = (id: string) => console.log(id);
+const stopSaved = drafts.on(Saved, audit);
+const stopDeleted = drafts.on(Deleted, audit);
+try {
+  drafts.emit(new Saved("42"));
+  if (errors.length) throw new AggregateError(errors);
+} finally {
+  stopSaved();
+  stopDeleted();
+}
+```
+
+When changing a payload, follow class references to emitters and explicit
+registrations. Also check base-class listeners and `bus.subscribe`, which
+receives whole events. Use `on` or `once` for payloads. Register shared handlers
+separately unless future subclasses should match too. For joint cleanup use
+`new EventBusGroup(bus)`, `group.on(Type, handler)` and `group.unsubscribeAll()`.
+
+If a listener never fires, check for duplicate constructor copies or cloned
+objects. Validate external data and construct a local instance at the boundary.
+Choose a stable wire identifier separately because minification can change `event.type`.
+
+## Diagnose ordering and failures
+
+Listeners run in registration order. A nested emit queues its event FIFO until
+the current listeners finish. A removed registration is skipped, a new one
+starts on the next event and `once` detaches before invocation. Each direct
+registration has independent, idempotent cleanup.
+
+Collect synchronous failures via `onListenerError` and assert after the outer
+emit returns. Throws in listeners and in the reporter are isolated. Dispatch
+does not await promises, so handle rejections inside the listener.
+
+## Bound a slow reader
+
+```ts
+import { createChannel, toAsyncIterable } from "@codemonument/event-bus-core";
+
+const levels = createChannel<number>();
+const readings = toAsyncIterable(levels, { capacity: 1, overflow: "drop-oldest" });
+const reader = readings[Symbol.asyncIterator]();
+try {
+  levels.emit(10);
+  levels.emit(12);
+  console.log((await reader.next()).value); // 12
+} finally {
+  await reader.return?.();
+}
+```
+
+Each iterator subscribes on creation. Breaking a for-await loop cleans it up.
+`toReadableStream(source, options)` subscribes immediately. Cancel the reader
+when finished. Both accept a `Subscribable<T>` and support cancellation via
+`options.signal`. The default buffer holds 256 unread values. Overflow clears
+it, unsubscribes and raises RangeError. Choose `drop-oldest` for latest state
+or `drop-newest` to preserve queued values only when loss is acceptable.
+Neither adapter slows the producer.
