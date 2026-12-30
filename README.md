@@ -63,10 +63,10 @@ npx @tanstack/intent@0.5.7 load @codemonument/event-bus-rxjs#event-bus-rxjs
 
 Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same checks as CI.
 
-- `bun run check` checks formatting, lint and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
+- `bun run check` runs `vp check` for formatting, type-aware linting and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
 - `bun run test` runs the runtime tests with Vitest.
 - `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
-- `bun run check:package` builds and packs both npm packages, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
+- `bun run check:package` builds and packs both npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
   The same check runs `intent list --json` and `intent load` in the temporary consumer
   populated from both npm tarballs. It verifies the loaded files and package versions,
   then compiles each TypeScript example as a separate strict NodeNext module against

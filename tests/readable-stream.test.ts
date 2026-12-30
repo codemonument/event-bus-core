@@ -5,12 +5,12 @@ import type { Subscribable } from "../packages/core/mod.ts";
 function makeSource<T>() {
   const stop = vi.fn();
   let emit: (value: T) => void;
-  const source: Subscribable<T> = {
+  const source = {
     subscribe: vi.fn((listener: (value: T) => void) => {
       emit = listener;
       return stop;
     }),
-  };
+  } satisfies Subscribable<T>;
   return { source, stop, emit: (value: T) => emit(value) };
 }
 

@@ -14,7 +14,7 @@
     "test": "vp test run",
     "test:bundle": "bun run build && node scripts/check-bundle.mjs",
     "build": "vp pack",
-    "check": "vp check && tsc --noEmit",
+    "check": "vp check",
     "check:package": "bun run build && bash scripts/check-package.sh",
     "test:playground": "bun run build && node playground/node/index.ts && bun playground/bun/index.ts"
   },

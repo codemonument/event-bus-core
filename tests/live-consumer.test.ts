@@ -20,7 +20,7 @@ function store() {
     source,
     listeners,
     read: () => current,
-    change() {
+    change: () => {
       current = Object.freeze({ revision: current.revision + 1 });
       events.emit(current);
     },
