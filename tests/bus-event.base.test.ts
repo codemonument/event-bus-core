@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { BusEvent } from "../packages/core/mod.ts";
 import {
   EventWithPayload,
   ExplicitTypeEvent,
@@ -7,6 +8,11 @@ import {
 } from "./_testdata/events.mock.ts";
 
 describe("BusEvent", () => {
+  it("keeps the brand out of runtime instances", () => {
+    class Started extends BusEvent<void, "Started"> {}
+    expect(new Started()).not.toHaveProperty("__brand");
+  });
+
   it("leaves the payload undefined for a payload-less event", () => {
     expect(new PlainEvent().payload).toBeUndefined();
   });
