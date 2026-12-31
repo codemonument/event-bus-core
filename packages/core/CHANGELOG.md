@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0
+
+### Minor Changes
+
+- 9304aae: Support an optional AbortSignal on channel and event bus subscriptions, including
+  EventBus.on, EventBus.once, EventBusGroup.on and EventBus.subscribe. Existing
+  manual cleanup functions continue to work.
+- edc6633: Add `defineEvent("draft.saved")` for class-based events with a stable string ID on
+  the constructor and instances. The ID also serves as the TypeScript brand.
+  Existing BusEvent classes and local dispatch continue to work unchanged.
+
+### Patch Changes
+
+- a8dee8d: Ship a versioned Agent Skill in the Core npm package so TanStack Intent can discover consumer guidance and TypeScript examples alongside the installed API.
+- deba88c: Keep `BusEvent` brands in TypeScript without creating a `__brand` property on event instances.
+
 ## 2.0.0
 
 ### Major Changes

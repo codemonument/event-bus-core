@@ -19,7 +19,7 @@
     },
     "packages/core": {
       "name": "@codemonument/event-bus-core",
-      "version": "2.0.0",
+      "version": "2.1.0",
     },
     "packages/rxjs": {
       "name": "@codemonument/event-bus-rxjs",
@@ -34,7 +34,7 @@
     },
     "packages/transport": {
       "name": "@codemonument/event-bus-transport",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@standard-schema/spec": "^1.0.0",
       },
@@ -42,7 +42,7 @@
         "@codemonument/event-bus-core": "workspace:*",
       },
       "peerDependencies": {
-        "@codemonument/event-bus-core": "^2.0.0",
+        "@codemonument/event-bus-core": "^2.1.0",
       },
     },
     "playground/bun": {

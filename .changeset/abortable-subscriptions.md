@@ -1,5 +1,4 @@
 ---
-"@codemonument/event-bus-core": minor
 "@codemonument/event-bus-rxjs": minor
 ---
 

@@ -1,5 +1,4 @@
 ---
-"@codemonument/event-bus-core": patch
 "@codemonument/event-bus-rxjs": patch
 ---
 
