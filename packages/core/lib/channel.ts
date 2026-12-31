@@ -1,4 +1,5 @@
-import type { Subscribable } from "./subscribable.ts";
+import type { RoutingIndex } from "./event-bus/routing-index.ts";
+import type { Subscribable, SubscribeOptions, Unsubscribe } from "./subscribable.ts";
 
 export interface Channel<T> extends Subscribable<T> {
   emit(value: T): void;
@@ -11,6 +12,18 @@ export interface ChannelOptions<T> {
 }
 
 export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
+  return createRoutedChannel(options);
+}
+
+interface RoutedChannel<T> extends Channel<T> {
+  subscribe(listener: (value: T) => void, options?: SubscribeOptions, type?: object): Unsubscribe;
+}
+
+/** Internal channel with an optional snapshot selector for EventBus. */
+export function createRoutedChannel<T>(
+  options: ChannelOptions<T> = {},
+  index?: RoutingIndex<T>,
+): RoutedChannel<T> {
   const listeners = new Set<(value: T) => void>();
   const queue: T[] = [];
 
@@ -35,14 +48,17 @@ export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
       return listeners.size;
     },
 
-    subscribe(listener, { signal } = {}) {
+    subscribe(listener, { signal } = {}, type) {
       if (signal?.aborted) return () => {};
 
       // Each registration has its own identity, even for the same listener.
       const registration = (value: T) => listener(value);
+      const unindex = index?.add(registration, type);
       listeners.add(registration);
       function off() {
-        if (listeners.delete(registration)) signal?.removeEventListener("abort", off);
+        if (!listeners.delete(registration)) return;
+        unindex?.();
+        signal?.removeEventListener("abort", off);
       }
       signal?.addEventListener("abort", off, { once: true });
       return off;
@@ -56,7 +72,7 @@ export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
       try {
         // The array iterator also visits values appended by nested emits.
         for (const current of queue) {
-          const snapshot = [...listeners];
+          const snapshot = index?.snapshot(current) ?? [...listeners];
           for (const listener of snapshot) {
             if (!listeners.has(listener)) continue;
             try {

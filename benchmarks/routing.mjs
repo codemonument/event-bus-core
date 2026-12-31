@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
-import { gzipSync } from "node:zlib";
-import { build } from "vite-plus";
 import { EventBus } from "../packages/core/lib/event-bus/event-bus.ts";
-import { AdaptiveBus } from "./adaptive-bus.mjs";
-import { IndexedBus } from "./indexed-bus.mjs";
+class AdaptiveBus extends EventBus {
+  constructor(options) {
+    super({ ...options, routing: "adaptive" });
+  }
+}
 
 class Base {
   payload = 1;
 }
 class Miss {}
-const buses = [EventBus, IndexedBus, AdaptiveBus];
+const buses = [EventBus, AdaptiveBus];
 
 function exercise(Bus, padding) {
   class Child extends Base {}
@@ -59,8 +60,8 @@ function exercise(Bus, padding) {
 function changedMatch(Bus, mutate) {
   class Other {}
   const bus = new Bus();
-  for (let i = 0; i < 16; i++) bus.on(class {}, () => calls++);
   let calls = 0;
+  for (let i = 0; i < 16; i++) bus.on(class {}, () => calls++);
   bus.subscribe((event) => mutate(event, Other));
   bus.on(Other, () => calls++);
   bus.emit(new Base());
@@ -93,11 +94,12 @@ function exerciseTransition(Bus) {
   assert.deepEqual(log, ["Start", "Next", "kept", "Next", "kept", "added"]);
 }
 
-function firstEmit(Bus, types) {
+function freshBus(Bus, types, mode) {
   const size = Math.ceil(8192 / types.length);
   const event = new types[0]();
   let calls = 0;
   const count = () => calls++;
+  const beforeSetup = performance.now();
   const instances = Array.from({ length: size }, () => {
     const bus = new Bus();
     for (const type of types) bus.on(type, count);
@@ -107,7 +109,7 @@ function firstEmit(Bus, types) {
   for (const bus of instances) bus.emit(event);
   const elapsed = performance.now() - start;
   assert.equal(calls, size);
-  return Math.round((elapsed * 1e6) / size);
+  return Math.round(((mode === "setup" ? start - beforeSetup : elapsed) * 1e6) / size);
 }
 
 for (const Bus of buses) {
@@ -115,14 +117,14 @@ for (const Bus of buses) {
   exercise(Bus, 0);
   exercise(Bus, 16);
 }
-// Document the counterexample so performance alone cannot justify shipping.
+// Unsupported mutations distinguish indexed dispatch from a full scan.
 for (const mutate of [
   (_, Other) => Object.defineProperty(Other, Symbol.hasInstance, { value: () => true }),
   (event, Other) => Object.setPrototypeOf(event, Other.prototype),
 ]) {
   assert.deepEqual(
     buses.map((Bus) => changedMatch(Bus, mutate)),
-    [1, 0, 0],
+    [1, 0],
   );
 }
 
@@ -137,7 +139,7 @@ function batch(Bus, types, mode, iterations) {
   }
   const events = types.map((Type) => new Type());
   const miss = new Miss();
-  bus.emit(miss); // Measure churn after any lazy index construction.
+  bus.emit(miss); // Prime both modes before measuring steady-state dispatch.
   calls = 0;
   const start = performance.now();
   for (let i = 0; i < iterations; i++) {
@@ -151,10 +153,10 @@ function batch(Bus, types, mode, iterations) {
   return Math.round((elapsed * 1e6) / iterations);
 }
 
-console.log("registrations mode current indexed adaptive (ns/op)");
+console.log("registrations mode linear adaptive (ns/op)");
 for (const size of [1, 8, 15, 16, 32, 128, 1024]) {
   const types = Array.from({ length: size }, () => class extends Base {});
-  for (const mode of ["first", "hit", "miss", "mixed", "churn", "dense"]) {
+  for (const mode of ["setup", "first", "hit", "miss", "mixed", "churn", "dense"]) {
     const registrations = mode === "dense" ? Array(size).fill(types[0]) : types;
     const iterations = mode === "churn" ? 20000 : Math.max(4096, Math.ceil(100000 / size));
     const samples = buses.map(() => []);
@@ -162,34 +164,12 @@ for (const size of [1, 8, 15, 16, 32, 128, 1024]) {
       for (let offset = 0; offset < buses.length; offset++) {
         const index = (round + offset) % buses.length;
         const time =
-          mode === "first"
-            ? firstEmit(buses[index], types)
+          mode === "first" || mode === "setup"
+            ? freshBus(buses[index], types, mode)
             : batch(buses[index], registrations, mode, iterations);
         if (round >= 2) samples[index].push(time);
       }
     }
     console.log(size, mode, ...samples.map((values) => values.sort((a, b) => a - b)[3]));
   }
-}
-
-for (const entry of [
-  "packages/core/lib/event-bus/event-bus.ts",
-  "benchmarks/indexed-bus.mjs",
-  "benchmarks/adaptive-bus.mjs",
-]) {
-  const [{ output }] = await build({
-    configFile: false,
-    logLevel: "error",
-    build: { write: false, lib: { entry, formats: ["es"] } },
-  });
-  console.log(
-    entry,
-    gzipSync(
-      output
-        .filter((file) => file.type === "chunk")
-        .map((file) => file.code)
-        .join(""),
-    ).length,
-    "bytes gzip",
-  );
 }

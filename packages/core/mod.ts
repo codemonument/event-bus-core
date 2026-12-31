@@ -8,6 +8,6 @@ export { toAsyncIterable, type AsyncIterableOptions } from "./lib/adapters/async
 export * from "./lib/event-bus-group/event-bus-group.ts";
 export * from "./lib/event-bus-group/event-group-callback.type.ts";
 
-export * from "./lib/channel.ts";
+export { createChannel, type Channel, type ChannelOptions } from "./lib/channel.ts";
 export * from "./lib/event-bus/event-bus.ts";
 export * from "./lib/adapters/readable-stream.ts";

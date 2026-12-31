@@ -13,6 +13,11 @@ Use `createChannel<T>()` for one value type. Use `new EventBus()` when plugins
 can introduce new event classes. For a known domain, constrain the bus with a
 union. Both deliver live values within one JavaScript runtime without replay.
 
+Keep the default linear routing for small buses or frequent subscription
+changes. For a long-lived bus with many classes and few matches per emit,
+consider `new EventBus({ routing: "adaptive" })`. Keep event prototypes and
+`Symbol.hasInstance` stable while subscriptions are active.
+
 ## Choose the integration
 
 | Task | Entry point |

@@ -156,3 +156,12 @@ new DraftSaved();
 new DraftClosed("42");
 // @ts-expect-error A widened string loses the discriminant.
 defineEvent("draft" as string);
+
+const adaptive = new EventBus<EventWithPayload>({ routing: "adaptive" });
+adaptive.on(EventWithPayload, (payload) => {
+  expectTypeOf(payload).toEqualTypeOf<DemoPayload>();
+});
+// @ts-expect-error Routing does not widen the allowed events.
+adaptive.emit(plain);
+// @ts-expect-error Unknown routing modes are rejected.
+new EventBus({ routing: "indexed" });

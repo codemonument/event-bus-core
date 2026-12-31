@@ -52,6 +52,24 @@ registrations. Each registration counts separately, even for the same callback.
 The bus counts `on`, `once` and `subscribe` across all event classes. A `once`
 registration leaves the count before its callback runs.
 
+## Adaptive routing
+
+The default `routing: "linear"` checks every subscription. For a long-lived bus
+with many distinct event classes and few matches per emit, opt in when creating it.
+
+```ts
+const updates = new EventBus({ routing: "adaptive" });
+updates.on(Message, text => console.log(text));
+updates.emit(new Message("Hello"));
+```
+
+Adaptive routing maintains an index as listeners register and unsubscribe.
+It currently uses that index for delivery at 16 or more distinct indexable
+prototypes and returns to a full scan below that threshold. Raw subscriptions
+and custom `Symbol.hasInstance` checks still run in registration order.
+Registration takes more time and memory, so prefer the default for small buses
+or frequent subscription changes.
+
 ### Stable event types
 
 Keep the prototype chain of an emitted event unchanged until delivery finishes,
