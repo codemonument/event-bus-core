@@ -3,6 +3,8 @@
 "@codemonument/event-bus-rxjs": patch
 ---
 
-Add typed `EventBus.emitSettled()` with cancellation and optional global error
-reporting. Synchronous dispatch now reports returned promise rejections through
-the listener error handler. RxJS observers stay outside the result array.
+Add `handleTyped` and `handleTypedOnce` for exact-class handlers and `emitSettled` to collect
+their typed results with cancellation and optional global error reporting.
+Both emission methods invoke handlers. Existing `on`, `once`, `subscribe` and
+RxJS observers stay outside the result array. Synchronous dispatch now reports
+returned promise rejections through the listener error handler.

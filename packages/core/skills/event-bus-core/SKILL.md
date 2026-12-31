@@ -9,6 +9,9 @@ metadata:
 
 # Event Bus Core
 
+Use Core 3 with 3.x adapters. Replace legacy `EventBusGroup` registrations
+with a shared AbortSignal and bind methods explicitly.
+
 Use `createChannel<T>()` for one value type. Use `new EventBus()` when plugins
 can introduce new event classes. For a known domain, constrain the bus with a
 union. Both deliver live values within one JavaScript runtime without replay.
@@ -78,16 +81,34 @@ Choose a stable wire identifier separately because minification can change `even
 
 Listeners run in registration order. A nested emit queues its event FIFO until
 the current listeners finish. A removed registration is skipped, a new one
-starts on the next event and `once` detaches before invocation. Each direct
+starts on the next event and both `once` and `handleTypedOnce` detach before invocation. Each direct
 registration has independent, idempotent cleanup.
 
 Collect synchronous failures via `onListenerError` and assert after the outer
 emit returns. Throws in listeners and in the reporter are isolated. `emit`
-reports returned promise rejections later. For typed results declare
-`BusEvent<Payload, Brand, Result>` and await `bus.emitSettled(event)`.
-Inspect each fulfilled value or rejected reason in registration order.
-Use `reportErrorsGlobal: true` to also report failures centrally.
-`subscribe` observers never contribute results.
+reports returned promise rejections later. Both emission methods invoke
+handlers and observers in registration order. Use `on`, `once` or `subscribe`
+for observation. Their errors always go to the global reporter.
+
+For results use `handleTyped` or `handleTypedOnce` with a concrete event class and a fixed
+result type. They match only the exact prototype. Register subclasses separately.
+A plain `emit` also consumes a matching `handleTypedOnce`. Await `emitSettled` and
+inspect each entry. Use `reportErrorsGlobal: true` to report handler failures centrally.
+
+```ts
+import { defineEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Calculate extends defineEvent("calculate")<number, number> {}
+const bus = new EventBus<Calculate>();
+bus.on(Calculate, n => console.log("Input", n));
+bus.handleTyped(Calculate, n => n * 2);
+bus.handleTypedOnce(Calculate, async n => n + 1);
+const results = await bus.emitSettled(new Calculate(4));
+for (const result of results) {
+  if (result.status === "fulfilled") console.log(result.value);
+  else console.error(result.reason);
+}
+```
 
 ## Bound a slow reader
 
@@ -112,4 +133,6 @@ when finished. Both accept a `Subscribable<T>` and support cancellation via
 `options.signal`. The default buffer holds 256 unread values. Overflow clears
 it, unsubscribes and raises RangeError. Choose `drop-oldest` for latest state
 or `drop-newest` to preserve queued values only when loss is acceptable.
-Neither adapter slows the producer.
+For concurrent pending reads use `toAsyncIterable` when each request must
+reserve a value. A Web Stream with `drop-oldest` can replace chunks before
+the first pull. Neither adapter slows the producer.

@@ -37,18 +37,22 @@ export function createRoutedChannel<T>(
   const queue: { value: T; collector?: Collector }[] = [];
 
   function reportError(error: unknown, value: T) {
+    function fallback(cause: unknown) {
+      try {
+        console.error("Channel error handler failed", cause, error);
+      } catch {
+        // A failing console must not interrupt delivery.
+      }
+    }
     try {
       if (options.onListenerError) {
-        try {
-          options.onListenerError(error, value);
-        } catch (handlerError) {
-          console.error("Channel error handler failed", handlerError, error);
-        }
+        const reported = options.onListenerError(error, value);
+        void Promise.resolve(reported).catch(fallback);
       } else {
         console.error("Channel listener failed", error);
       }
-    } catch {
-      // Even a failing console must not interrupt delivery.
+    } catch (cause) {
+      fallback(cause);
     }
   }
 

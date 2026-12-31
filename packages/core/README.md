@@ -18,11 +18,11 @@ queue or log when consumers need retries or replay.
 ## Install
 
 ```sh
-npm install @codemonument/event-bus-core@^2
+npm install @codemonument/event-bus-core@^3
 # or
-bun add @codemonument/event-bus-core@^2
+bun add @codemonument/event-bus-core@^3
 # or
-deno add jsr:@codemonument/event-bus-core@^2
+deno add jsr:@codemonument/event-bus-core@^3
 ```
 
 ## Usage
@@ -48,13 +48,13 @@ cleanup function.
 
 `bus.listenerCount()` and `channel.listenerCount()` return the total number of active
 registrations. Each registration counts separately, even for the same callback.
-The bus counts `on`, `once` and `subscribe` across all event classes. A `once`
-registration leaves the count before its callback runs.
+The bus counts `on`, `once`, `subscribe`, `handleTyped` and `handleTypedOnce` across all event
+classes. Both one-shot registrations leave the count before invocation.
 
 ## Subscription-only consumers
 
 Use `ReadonlyEventBus` for consumers that need `on`, `once` and `subscribe`.
-This TypeScript interface hides `emit` and `emitSettled` at compile time. The runtime object stays the same.
+This TypeScript interface hides `emit`, `emitSettled`, `handleTyped` and `handleTypedOnce` at compile time. The runtime object stays the same.
 
 ```ts
 import type { ReadonlyEventBus } from "@codemonument/event-bus-core";
@@ -99,7 +99,8 @@ missed deliveries. Normal subclassing is supported.
 
 ## Automatic cleanup
 
-Core returns a callable `Subscription` from `bus.on`, `bus.once`, `bus.subscribe`
+Core returns a callable `Subscription` from `bus.on`, `bus.once`, `bus.handleTyped`,
+`bus.handleTypedOnce`, `bus.subscribe`
 and `channel.subscribe`. Call it to stop early or use `using` to stop
 when the enclosing block exits, including on return or error.
 
@@ -130,7 +131,7 @@ errors inside the callback or set `onListenerError` on the bus for shared handli
 ## Cancelling subscriptions
 
 Pass `{ signal }` as the last argument to `channel.subscribe`, `bus.subscribe`,
-`bus.on` or `bus.once` to stop registrations together.
+`bus.on`, `bus.once`, `bus.handleTyped` or `bus.handleTypedOnce` to stop registrations together.
 
 ```ts
 const controller = new AbortController();
@@ -143,7 +144,7 @@ controller.abort(); // Cancel any remaining registrations using this signal.
 
 An already aborted signal skips registration. Aborting silently skips listeners
 still waiting for their turn, including on queued events. Manual cleanup remains
-safe after abort. Cleanup detaches the abort handler, and `once` does so before
+safe after abort. Cleanup detaches the abort handler, and both one-shot methods do so before
 calling the listener.
 
 Existing one-argument `Subscribable<T>` sources remain compatible. They may ignore
@@ -200,7 +201,7 @@ For a plugin platform, the host can expose `new EventBus()` without enumerating
 every future event. Plugins still get typed payloads from `on(Created, audit)`.
 Share the constructor from a common module. Loading a second copy can break matching.
 
-Advanced use: register a base class when the handler should also receive **future**
+Advanced use: use `on` with a base class when the observer should also receive **future**
 subclasses. When tracing an event, check base-class listeners and `subscribe` too.
 
 ## Dispatch
@@ -224,8 +225,9 @@ import { BusEvent, EventBus } from "@codemonument/event-bus-core";
 
 class Calculate extends BusEvent<number, "calculate", number> {}
 const bus = new EventBus<Calculate>();
-bus.on(Calculate, n => n * 2);
-bus.once(Calculate, async n => n + 1);
+bus.on(Calculate, n => console.log("Input", n));
+bus.handleTyped(Calculate, n => n * 2);
+bus.handleTypedOnce(Calculate, async n => n + 1);
 
 const results = await bus.emitSettled(new Calculate(4));
 for (const result of results) {
@@ -234,7 +236,26 @@ for (const result of results) {
 }
 ```
 
-Matching `on` and `once` handlers start in registration order. Their promises
+Both `emit` and `emitSettled` invoke observers and handlers in one synchronous
+FIFO dispatch. Only `emitSettled` collects results.
+
+| Registration | Match | Contributes a result |
+| --- | --- | --- |
+| `subscribe` | Every event | No |
+| `on`, `once` | `instanceof`, including subclasses | No |
+| `handleTyped`, `handleTypedOnce` | Exact event prototype | Yes |
+
+For `class Special extends Calculate {}`, a `Special` reaches `on(Calculate, ...)`.
+Register `handleTyped(Special, ...)` separately to return a result for it. A subclass
+leaves `handleTypedOnce(Calculate, ...)` active. The first direct `Calculate` removes
+that handler before invocation, even with plain `emit` or a throwing callback.
+
+Use a concrete class with a fixed result type. For a generic base, declare
+a separate subclass per result contract. Type arguments alone share the same
+runtime prototype. The handler type rejects erased `any` and `unknown` results.
+Return the declared result or a promise of it.
+
+Matching `handleTyped` and `handleTypedOnce` callbacks start in registration order. Their promises
 can overlap. The returned array preserves that order, with one entry per invoked
 handler and `[]` for no matches. The result type defaults to `void`. Return any
 asynchronous work you want the bus to await. A nested emission uses the same
@@ -244,13 +265,15 @@ parent handler awaits or returns it.
 Thrown errors and rejected promises produce rejected entries. Pass
 `{ reportErrorsGlobal: true }` to also send them to the bus error handler.
 Await and inspect the results. A floating-promise lint rule can flag ignored
-calls. Observers registered via `subscribe` (including stream adapters) run
+calls. Observers registered via `on`, `once` or `subscribe` (including stream adapters) run
 without contributing results or delaying completion. Their errors always go
 to the bus error handler.
 
 Pass `{ signal }` to reject with `signal.reason` on abort. Aborting before the
 event reaches the front of the queue skips delivery. Once delivery starts,
-aborting stops the wait and leaves the handlers running.
+aborting stops the wait and leaves the handlers running. The collector releases
+buffered results on abort. With `reportErrorsGlobal` enabled, a pending handler
+can retain the event for late error reporting.
 
 ## Channels and streams
 
@@ -280,6 +303,11 @@ Each reader buffers up to `capacity` unread values (default 256). On overflow,
 `"error"` clears the buffer, unsubscribes and reports a RangeError.
 `"drop-oldest"` retains the newest values and `"drop-newest"` ignores incoming
 values until space is available. These policies cannot slow down the producer.
+
+With Web Streams, `drop-oldest` buffers until the stream requests a chunk via
+`pull()`. A synchronous burst can replace values before pending `read()` calls
+reach that callback. Use this mode for replaceable snapshots. For a queue that
+reserves values for every pending request, use `toAsyncIterable` and `next()`.
 
 
 ## Testing listener failures

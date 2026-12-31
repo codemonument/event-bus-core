@@ -16,39 +16,66 @@ export interface Collector {
   readonly signal?: AbortSignal;
 }
 
+type Results = SettledResult<unknown>[];
+
+// Pending handlers retain only this slot after cancellation. In particular,
+// keep the event-bound reporter only when late failures must be reported.
+interface Slot {
+  complete?: (index: number, result: Results[number]) => void;
+  report?: (reason: unknown) => void;
+}
+
+function watch(slot: Slot, index: number, work: Promise<unknown>) {
+  void work.then(
+    (value) => slot.complete?.(index, { status: "fulfilled", value }),
+    (reason) => {
+      slot.report?.(reason);
+      slot.complete?.(index, { status: "rejected", reason });
+    },
+  );
+}
+
 export function collect(
   enqueue: (collector: Collector) => void,
   report: (error: unknown) => void,
   { signal, reportErrorsGlobal }: EmitSettledOptions = {},
-): Promise<SettledResult<unknown>[]> {
+): Promise<Results> {
+  const slot: Slot = reportErrorsGlobal ? { report } : {};
   return new Promise((resolve, reject) => {
-    const abort = () => reject(signal?.reason);
+    const results: Results = [];
+    let count = 0;
+    let pending = 0;
+    function abort() {
+      delete slot.complete;
+      results.length = 0;
+      reject(signal?.reason);
+    }
     if (signal?.aborted) return abort();
     signal?.addEventListener("abort", abort, { once: true });
-    const results: Promise<SettledResult<unknown>>[] = [];
-    function rejected(reason: unknown): SettledResult<never> {
-      if (reportErrorsGlobal) report(reason);
-      return { status: "rejected", reason };
+    function settle() {
+      signal?.removeEventListener("abort", abort);
+      delete slot.complete;
+      resolve(results);
     }
+    slot.complete = (index, result) => {
+      results[index] = result;
+      if (--pending === 0) settle();
+    };
     enqueue({
       signal,
       run(invoke) {
+        const index = count++;
         try {
-          results.push(
-            Promise.resolve(invoke()).then(
-              (value) => ({ status: "fulfilled" as const, value }),
-              rejected,
-            ),
-          );
-        } catch (error) {
-          results.push(Promise.resolve(rejected(error)));
+          const work = Promise.resolve(invoke());
+          watch(slot, index, work);
+          pending++;
+        } catch (reason) {
+          slot.report?.(reason);
+          if (slot.complete) results[index] = { status: "rejected", reason };
         }
       },
       finish() {
-        void Promise.all(results).then((values) => {
-          signal?.removeEventListener("abort", abort);
-          resolve(values);
-        });
+        if (!pending) queueMicrotask(settle);
       },
     });
   });

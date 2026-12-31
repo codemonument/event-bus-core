@@ -27,24 +27,27 @@ describe("toReadableStream", () => {
     expect((await stream.getReader().read()).done).toBe(true);
   });
 
-  it("delivers pending reads in order without consuming buffer capacity", async () => {
-    const { source, emit, stop } = makeSource<number | undefined>();
-    const reader = toReadableStream(source, { capacity: 1 }).getReader();
-    const reads = [reader.read(), reader.read()];
-    emit(undefined);
-    emit(2);
-    emit(3);
-    expect(await Promise.all([...reads, reader.read()])).toEqual([
-      { done: false, value: undefined },
-      { done: false, value: 2 },
-      { done: false, value: 3 },
-    ]);
-    const pending = reader.read();
-    await reader.cancel();
-    expect((await pending).done).toBe(true);
-    await reader.closed;
-    expect(stop).toHaveBeenCalledTimes(1);
-  });
+  it.each(["error", "drop-newest"] as const)(
+    "delivers pending reads before buffering with %s",
+    async (overflow) => {
+      const { source, emit, stop } = makeSource<number | undefined>();
+      const reader = toReadableStream(source, { capacity: 1, overflow }).getReader();
+      const reads = [reader.read(), reader.read()];
+      emit(undefined);
+      emit(2);
+      emit(3);
+      expect(await Promise.all([...reads, reader.read()])).toEqual([
+        { done: false, value: undefined },
+        { done: false, value: 2 },
+        { done: false, value: 3 },
+      ]);
+      const pending = reader.read();
+      await reader.cancel();
+      expect((await pending).done).toBe(true);
+      await reader.closed;
+      expect(stop).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("errors reader.closed on the first excess value even between reads", async () => {
     const { source, emit, stop } = makeSource<number>();
@@ -140,4 +143,21 @@ describe("toReadableStream", () => {
     expect(() => toReadableStream(source, { overflow: "unknown" })).toThrow(TypeError);
     expect(source.subscribe).not.toHaveBeenCalled();
   });
+});
+
+it("keeps the latest snapshot until the first pull despite concurrent reads", async () => {
+  const { source, emit } = makeSource<number>();
+  const reader = toReadableStream(source, { capacity: 1, overflow: "drop-oldest" }).getReader();
+  const first = reader.read(),
+    second = reader.read();
+  emit(1);
+  emit(2);
+  emit(3);
+  try {
+    expect((await first).value).toBe(3);
+    emit(4);
+    expect((await second).value).toBe(4);
+  } finally {
+    await reader.cancel();
+  }
 });

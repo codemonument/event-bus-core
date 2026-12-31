@@ -1,18 +1,20 @@
 import { RoutingIndex } from "./routing-index.ts";
 import { createRoutedChannel, type ChannelOptions } from "../channel.ts";
 import type { Subscribable, SubscribeOptions, Subscription } from "../subscribable.ts";
-import type { AnyBusEvent, EventClass, ResultOf } from "./bus-event.base.ts";
+import type { AnyBusEvent, BusEvent, EventClass, ResultOf } from "./bus-event.base.ts";
 import type { EmitSettledOptions, SettledResult, Collector } from "./settled.ts";
 export type { EmitSettledOptions, SettledResult } from "./settled.ts";
 
-type Handler<E extends AnyBusEvent> = (payload: E["payload"]) => HandlerResult<ResultOf<E>>;
+type ConcreteEvent<E extends AnyBusEvent> = { new (...args: never[]): E; readonly prototype: E };
 
-// Preserve contextual void for existing callbacks such as value => array.push(value).
-type HandlerResult<R> = [R] extends [void]
-  ? [void] extends [R]
-    ? void
-    : R | PromiseLike<R>
-  : R | PromiseLike<R>;
+// A specialized generic constructor still shares its prototype with every
+// other specialization. Require a concrete class with a fixed result type.
+// The invariant result also rejects constructor unions with different results.
+type Handler<C extends ConcreteEvent<AnyBusEvent>, R = ResultOf<C["prototype"]>> = unknown extends R
+  ? never
+  : InstanceType<C> extends BusEvent<unknown, unknown, R>
+    ? (payload: InstanceType<C>["payload"]) => R | PromiseLike<R>
+    : never;
 
 /** Subscription-only view of a bus for consumers that should not emit events. */
 export interface ReadonlyEventBus<Allowed extends AnyBusEvent = AnyBusEvent> extends Pick<
@@ -40,7 +42,7 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
     this.events.emit(event);
   }
 
-  /** Await matching on/once handlers without blocking FIFO dispatch. */
+  /** Await exact-class handlers without blocking FIFO dispatch. */
   emitSettled<E extends Allowed>(
     event: E,
     options?: EmitSettledOptions,
@@ -50,7 +52,7 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
     >;
   }
 
-  /** Count all active on, once and subscribe registrations across event classes. */
+  /** Count all active observers and handlers across event classes. */
   listenerCount(): number {
     return this.events.listenerCount();
   }
@@ -63,13 +65,11 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
   /** Receive payloads of matching events, including subclass instances. */
   on<E extends Allowed>(
     type: EventClass<E>,
-    listener: Handler<NoInfer<E>>,
+    listener: (payload: NoInfer<E>["payload"]) => void,
     options?: SubscribeOptions,
   ): Subscription {
-    const match = (event: Allowed, collector?: Collector) => {
-      if (!(event instanceof type)) return;
-      if (collector) return collector.run(() => listener(event.payload));
-      return listener(event.payload);
+    const match = (event: Allowed) => {
+      if (event instanceof type) return listener(event.payload);
     };
     return this.events.subscribe(match, options, type);
   }
@@ -77,7 +77,7 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
   /** Unsubscribe before invoking the first matching callback. */
   once<E extends Allowed>(
     type: EventClass<E>,
-    listener: Handler<NoInfer<E>>,
+    listener: (payload: NoInfer<E>["payload"]) => void,
     options?: SubscribeOptions,
   ): Subscription {
     const off = this.on(
@@ -88,6 +88,41 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
       },
       options,
     );
+    return off;
+  }
+
+  /** Handle only direct instances of this class. Both emission methods invoke handlers. */
+  handleTyped<C extends ConcreteEvent<Allowed>>(
+    type: C,
+    handler: Handler<NoInfer<C>>,
+    options?: SubscribeOptions,
+  ): Subscription {
+    return this.registerHandler(type, handler, false, options);
+  }
+
+  /** Unsubscribe before handling the first exact match, including a plain emit. */
+  handleTypedOnce<C extends ConcreteEvent<Allowed>>(
+    type: C,
+    handler: Handler<NoInfer<C>>,
+    options?: SubscribeOptions,
+  ): Subscription {
+    return this.registerHandler(type, handler, true, options);
+  }
+
+  private registerHandler<C extends ConcreteEvent<Allowed>>(
+    type: C,
+    handler: Handler<C>,
+    once: boolean,
+    options?: SubscribeOptions,
+  ): Subscription {
+    const prototype = type.prototype;
+    const match = (event: Allowed, collector?: Collector) => {
+      if (Object.getPrototypeOf(event) !== prototype) return;
+      if (once) off();
+      if (collector) return collector.run(() => handler(event.payload));
+      return handler(event.payload);
+    };
+    const off = this.events.subscribe(match, options, type);
     return off;
   }
 }

@@ -236,8 +236,8 @@ expectTypeOf<Unsubscribe>().not.toExtend<Subscription>();
 class Calculate extends BusEvent<number, "calculate", number> {}
 class Valid extends defineEvent("valid")<string, boolean> {}
 const typed = new EventBus<Calculate | Valid>();
-typed.on(Calculate, (n) => n * 2);
-typed.once(Valid, async (text) => text.length > 0);
+typed.handleTyped(Calculate, (n) => n * 2);
+typed.handleTypedOnce(Valid, async (text) => text.length > 0);
 expectTypeOf(typed.emitSettled(new Calculate(2))).toEqualTypeOf<Promise<SettledResult<number>[]>>();
 expectTypeOf(new EventBus().emitSettled(new Valid("test"))).toEqualTypeOf<
   Promise<SettledResult<boolean>[]>
@@ -248,9 +248,9 @@ expectTypeOf(typed.emitSettled(new Valid("test"), { reportErrorsGlobal: true }))
 expectTypeOf<Extract<SettledResult<number>, { status: "rejected" }>["reason"]>().toBeUnknown();
 expectTypeOf<payloadOf<Calculate>>().toEqualTypeOf<number>();
 // @ts-expect-error Handlers must return the declared result.
-typed.on(Calculate, () => {});
+typed.handleTyped(Calculate, () => {});
 // @ts-expect-error Even an open bus checks the selected event's async result.
-new EventBus().once(Calculate, async () => "wrong");
+new EventBus().handleTypedOnce(Calculate, async () => "wrong");
 // @ts-expect-error The result type is invariant.
 const _narrowResult: BusEvent<number, "calculate", number> = new (class extends BusEvent<
   number,
@@ -261,3 +261,37 @@ const _narrowResult: BusEvent<number, "calculate", number> = new (class extends 
 void typed.emitSettled(plain);
 // @ts-expect-error Read-only views cannot dispatch.
 view.emitSettled(plain);
+
+typed.on(Calculate, (n) => n.toFixed());
+typed.once(Valid, () => {});
+expectTypeOf(typed.handleTyped(Calculate, (n) => n + 1, options)).toEqualTypeOf<Subscription>();
+expectTypeOf(
+  typed.handleTypedOnce(Valid, async (text) => !!text, options),
+).toEqualTypeOf<Subscription>();
+pluginHost.handleTyped(Contextual, (text) => {
+  expectTypeOf(text).toEqualTypeOf<string>();
+});
+// @ts-expect-error Handlers require a concrete constructor.
+pluginHost.handleTyped(TextBase, () => {});
+// @ts-expect-error A specialized abstract base is still abstract.
+pluginHost.handleTypedOnce(BusEvent<number, "calculate", string>, () => "bad");
+// @ts-expect-error Erased constructors cannot guarantee one result type.
+pluginHost.handleTyped(Calculate as EventClass<AnyBusEvent>, () => "bad");
+// @ts-expect-error Wrong payload for a handler.
+typed.handleTypedOnce(Calculate, (text: string) => text.length);
+// @ts-expect-error Unrelated classes cannot register handlers.
+typed.handleTyped(Started, () => {});
+// @ts-expect-error A read-only view cannot supply results.
+view.handleTyped(DraftSaved, () => {});
+// @ts-expect-error A read-only view cannot supply one-time results.
+view.handleTypedOnce(DraftSaved, () => {});
+class GenericTask<R> extends BusEvent<number, "task", R> {}
+// @ts-expect-error All specializations share one runtime prototype.
+pluginHost.handleTyped(GenericTask<string>, () => "wrong");
+// @ts-expect-error Unspecialized generic results are unknown.
+pluginHost.handleTypedOnce(GenericTask, () => "wrong");
+class NumberTask extends GenericTask<number> {}
+pluginHost.handleTyped(NumberTask, (n) => n * 2);
+declare const eitherTask: typeof Calculate | typeof Valid;
+// @ts-expect-error Narrow the constructor before choosing a result for unrelated classes.
+typed.handleTyped(eitherTask, () => 1);

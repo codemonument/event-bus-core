@@ -44,8 +44,29 @@ if (Saved.id !== id || id !== "draft.saved") throw new Error("Missing stable eve
 
 class Calculate extends BusEvent<number, "calculate", number> {}
 const calculations = new EventBus<Calculate>();
-calculations.on(Calculate, async (n) => n * 2);
-const [result] = await calculations.emitSettled(new Calculate(4));
+calculations.on(Calculate, (n) => n.toString());
+calculations.handleTyped(Calculate, async (n) => n * 2);
+calculations.handleTypedOnce(Calculate, (n) => n + 1);
+class Special extends Calculate {}
+if ((await calculations.emitSettled(new Special(4))).length) throw new Error("Inherited result");
+const [result, extra] = await calculations.emitSettled(new Calculate(4));
 if (result.status !== "fulfilled" || result.value !== 8) throw new Error("Missing handler result");
+if (extra.status !== "fulfilled" || extra.value !== 5) throw new Error("Missing one-shot result");
+if (calculations.listenerCount() !== 2) throw new Error("Leaked handler");
 // @ts-expect-error The emitted declarations must enforce the result type.
-calculations.once(Calculate, () => "wrong");
+calculations.handleTypedOnce(Calculate, () => "wrong");
+
+// Migrated Core 2 group with a bound method and a shared lifetime.
+const group = new AbortController();
+const model = {
+  text: "",
+  update(text: string) {
+    this.text = text;
+  },
+};
+bus.on(Message, model.update.bind(model), { signal: group.signal });
+bus.once(Message, () => {}, { signal: group.signal });
+bus.emit(new Message("before"));
+group.abort();
+bus.emit(new Message("after"));
+if (model.text !== "before" || bus.listenerCount() !== 1) throw new Error("Group migration failed");
