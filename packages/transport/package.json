@@ -1,6 +1,6 @@
 {
   "name": "@codemonument/event-bus-transport",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "description": "Validated event codecs and ordered connections for workers, ports, broadcast channels and Node IPC.",
   "keywords": [
     "tanstack-intent"
@@ -41,6 +41,6 @@
     "@codemonument/event-bus-core": "workspace:*"
   },
   "peerDependencies": {
-    "@codemonument/event-bus-core": "^2.1.0"
+    "@codemonument/event-bus-core": "^3.0.0"
   }
 }

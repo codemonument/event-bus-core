@@ -1,5 +1,45 @@
 # Changelog
 
+## 3.0.0
+
+### Major Changes
+
+- 3bd9721: Add `listenerCount()` to EventBus and Channel to count active registrations.
+  Custom implementations of `Channel<T>` must implement `listenerCount(): number`.
+  Sources that only implement `Subscribable<T>` need no changes.
+- f8b7d2f: Core registrations return callable `Subscription` handles that support `using`
+  and `DisposableStack.use`. Calling the handle directly still works. Custom
+  `Channel` and `ReadonlyEventBus` implementations must return disposable handles.
+  Plain `Subscribable` sources can keep returning `Unsubscribe` functions.
+  The transport guide shows how to combine these handles with disconnect callbacks.
+- 1e3c61d: Use `ReadonlyEventBus` for subscription-only consumers, including `withRxJS`.
+
+  Use `EventClass<E>` for routing and `NewableBusEvent<E>` for concrete constructors
+  that accept the event payload alone. Remove explicit constructor type arguments
+  from calls through `NewableBusEvent<E>`. The payload type now comes from `E`.
+  Transport uses the same check to determine when a factory is required.
+- 84aa683: Remove `EventBusGroup`, `EventGroupCallback`, `EventGroupErrorCallback` and
+  `defaultErrorCallback`. Use a shared AbortSignal for joint cleanup or a
+  DisposableStack for scoped subscriptions. Bind methods explicitly and handle
+  errors in the listener or through the bus's `onListenerError` option.
+- 240117c: TypeScript consumers need TypeScript 5.4 or newer. The public declarations use
+  the built-in `NoInfer` type to infer payloads from the event class.
+
+### Minor Changes
+
+- 23deadd: Add opt-in adaptive routing with `new EventBus({ routing: "adaptive" })` for
+  long-lived buses with many event classes. Linear routing remains the default.
+- fd9b5db: Add `handleTyped` and `handleTypedOnce` for exact-class handlers and `emitSettled` to collect
+  their typed results with cancellation and optional global error reporting.
+  Both emission methods invoke handlers. Existing `on`, `once`, `subscribe` and
+  RxJS observers stay outside the result array. Synchronous dispatch now reports
+  returned promise rejections through the listener error handler.
+
+### Patch Changes
+
+- Isolate rejected promises from error reporters and release unused results
+  when callers abort `emitSettled`.
+
 ## 2.1.0
 
 ### Minor Changes

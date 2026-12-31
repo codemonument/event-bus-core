@@ -4,7 +4,7 @@ description: Use when transferring Event Bus Core events between workers, tabs o
 metadata:
   type: core
   library: "@codemonument/event-bus-transport"
-  library_version: "1.0.0"
+  library_version: "3.0.0"
 ---
 
 # Event Bus Transport

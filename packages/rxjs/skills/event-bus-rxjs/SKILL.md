@@ -4,7 +4,7 @@ description: Use when adapting Event Bus Core channels or buses to RxJS, cleanin
 metadata:
   type: core
   library: "@codemonument/event-bus-rxjs"
-  library_version: "1.0.0"
+  library_version: "3.0.0"
 ---
 
 # Event Bus RxJS

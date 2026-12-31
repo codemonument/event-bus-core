@@ -1,6 +1,6 @@
 {
   "name": "@codemonument/event-bus-rxjs",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "description": "RxJS adapters and the compatibility event bus for Event Bus Core.",
   "keywords": [
     "tanstack-intent"
@@ -29,7 +29,7 @@
     "@codemonument/event-bus-core": "workspace:*"
   },
   "peerDependencies": {
-    "@codemonument/event-bus-core": "^2.0.0",
+    "@codemonument/event-bus-core": "^3.0.0",
     "rxjs": "^7.8.1"
   }
 }
