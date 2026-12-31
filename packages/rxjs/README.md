@@ -4,6 +4,8 @@ Install alongside `@codemonument/event-bus-core` 3.x and RxJS 7.8.1 or later in 
 
 ## Install
 
+TypeScript consumers need TypeScript 5.4 or newer for the built-in `NoInfer` type.
+
 ```sh
 npm install @codemonument/event-bus-core@^3 @codemonument/event-bus-rxjs@^3 rxjs@^7.8.1
 # or

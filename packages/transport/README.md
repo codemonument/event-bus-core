@@ -1,5 +1,7 @@
 # Event Bus Transport
 
+TypeScript consumers need TypeScript 5.4 or newer for the built-in `NoInfer` type.
+
 Exchange live events between JavaScript runtimes. Each side validates messages and
 constructs its own class instances, preserving local `instanceof` and base listeners.
 

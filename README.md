@@ -1,6 +1,7 @@
 # Event Bus Core
 
 Core 3 provides typed events, channels, async iterators and Web Streams without runtime dependencies.
+TypeScript consumers need TypeScript 5.4 or newer for the built-in `NoInfer` type.
 The [1.x guide](docs/v1.md) covers the original RxJS API.
 
 ```ts
@@ -69,7 +70,7 @@ Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same chec
 - `bun run test:transport` exercises [live worker and IPC examples](packages/transport/examples), including a Chromium Service Worker restart. Install the browser once with `bunx playwright install --only-shell chromium`.
 - `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
 - `bun run check:package` builds and packs all three npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the RxJS consumer with Node and Bun and the transport consumer with Node. This requires Bash, npm and tar.
-  It also installs the three tarballs with strict peers in ignored directories under `playground/.release/`, runs `npm ls` and exercises consumers with RxJS 7.8.1 and 7.8.2.
+  It also installs the three tarballs with strict peers in ignored directories under `playground/.release/`, runs `npm ls` and exercises consumers with RxJS 7.8.1 and 7.8.2. The 7.8.1 case also checks the declarations with TypeScript 5.4.2.
   The same check runs `intent list --json` and `intent load` in the temporary consumer
   populated from the npm tarballs. It verifies the loaded files and package versions,
   then compiles each TypeScript example as a separate strict NodeNext module against

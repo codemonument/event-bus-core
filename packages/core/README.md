@@ -17,6 +17,8 @@ queue or log when consumers need retries or replay.
 
 ## Install
 
+TypeScript consumers need TypeScript 5.4 or newer for the built-in `NoInfer` type.
+
 ```sh
 npm install @codemonument/event-bus-core@^3
 # or

@@ -2,6 +2,8 @@
 
 ## From Core 2.x
 
+TypeScript consumers need TypeScript 5.4 or newer for the built-in `NoInfer` type. Upgrade the compiler before installing Core 3. Older compilers with `skipLibCheck` can silently infer listener payloads as `any`.
+
 Upgrade Core and the adapters you use together. RxJS and Transport skip 2.x.
 Use `@codemonument/event-bus-core@^3`, `@codemonument/event-bus-rxjs@^3`
 with `rxjs@^7.8.1`, and `@codemonument/event-bus-transport@^3` as needed.

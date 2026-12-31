@@ -50,9 +50,15 @@ for rxjs in 7.8.1 7.8.2; do
   target="$matrix/$rxjs"
   mkdir "$target"
   echo '{"private":true,"type":"module"}' > "$target/package.json"
-  npm --prefix "$target" install --workspaces=false --strict-peer-deps --ignore-scripts --no-audit --no-fund "$consumer"/*.tgz "rxjs@$rxjs"
+  extra=()
+  if [[ "$rxjs" == "7.8.1" ]]; then extra+=(typescript@5.4.2); fi
+  npm --prefix "$target" install --workspaces=false --strict-peer-deps --ignore-scripts --no-audit --no-fund "$consumer"/*.tgz "rxjs@$rxjs" "${extra[@]}"
   npm --prefix "$target" ls --all --workspaces=false
   cp "$consumer"/consumer*.mts "$target/"
+  if [[ "$rxjs" == "7.8.1" ]]; then
+    # Keep workspace @types/node (which needs a newer compiler) out of this consumer.
+    "$target/node_modules/.bin/tsc" --strict --module NodeNext --target ES2022 --noEmit --typeRoots "$target/node_modules/@types" "$target"/consumer*.mts
+  fi
   tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$target/out" "$target"/consumer*.mts
   for fixture in "$target"/out/consumer*.mjs; do node "$fixture"; done
 done
