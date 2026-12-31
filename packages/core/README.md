@@ -34,6 +34,14 @@ at compile time. At runtime, `on` and `once` use `instanceof` and include subcla
 cleanup function. Use `new EventBusGroup(bus)` to manage multiple callbacks with
 `group.on(...)` and `group.unsubscribeAll()`.
 
+### Stable event types
+
+Keep the prototype chain of an emitted event unchanged until delivery finishes,
+including while the event is queued. While a subscription is active, do not
+replace or redefine the event class’s `Symbol.hasInstance` or change its
+prototype to redirect matches. These mutations are unsupported and can cause
+missed deliveries. Normal subclassing is supported.
+
 ## Cancelling subscriptions
 
 Pass `{ signal }` as the last argument to `channel.subscribe`, `bus.subscribe`,
