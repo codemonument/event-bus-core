@@ -34,6 +34,22 @@ describe("RxJS adapters", () => {
     expect(stop).toHaveBeenCalledTimes(2);
   });
 
+  it("registers on$ through native routing and releases the indexed listener", () => {
+    const bus = new EventBus({ routing: "adaptive" });
+    for (let i = 0; i < 16; i++) bus.on(class extends BusEvent<void> {}, () => {});
+    const on = vi.spyOn(bus, "on");
+    const counts = withRxJS(bus).on$(Count);
+    expect(on).not.toHaveBeenCalled();
+    const seen = vi.fn();
+    const subscription = counts.subscribe(seen);
+    expect(on).toHaveBeenCalledWith(Count, expect.any(Function));
+    bus.emit(new Reset());
+    bus.emit(new (class extends Count {})(3));
+    subscription.unsubscribe();
+    expect(seen).toHaveBeenCalledExactlyOnceWith(3);
+    expect(bus.listenerCount()).toBe(16);
+  });
+
   it("pipes filtered payloads and preserves full events from the same native bus", () => {
     const bus = new EventBus<Count | Reset>();
     const subscribe = vi.spyOn(bus, "subscribe");
