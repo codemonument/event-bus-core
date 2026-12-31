@@ -1,0 +1,23 @@
+{
+  "name": "@codemonument/event-bus-transport",
+  "version": "0.0.0",
+  "exports": { ".": "./mod.ts", "./node": "./node.ts", "./testing": "./testing.ts" },
+  "imports": {
+    "@codemonument/event-bus-core": "jsr:@codemonument/event-bus-core@^2.0.0",
+    "@standard-schema/spec": "npm:@standard-schema/spec@^1.0.0"
+  },
+  "publish": {
+    "include": [
+      "mod.ts",
+      "node.ts",
+      "testing.ts",
+      "lib",
+      "examples",
+      "skills",
+      "README.md",
+      "LICENSE",
+      "CHANGELOG.md",
+      "deno.json"
+    ]
+  }
+}

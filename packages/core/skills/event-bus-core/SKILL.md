@@ -1,6 +1,6 @@
 ---
 name: event-bus-core
-description: Use when adding or refactoring typed events, managing listener lifetimes, debugging nested dispatch, or buffering live values with @codemonument/event-bus-core.
+description: Use when adding or refactoring typed events, managing listener lifetimes, debugging nested dispatch, choosing adapters for workers, IPC or RxJS, or buffering live values with @codemonument/event-bus-core.
 metadata:
   type: core
   library: "@codemonument/event-bus-core"
@@ -12,6 +12,19 @@ metadata:
 Use `createChannel<T>()` for one value type. Use `new EventBus()` when plugins
 can introduce new event classes. For a known domain, constrain the bus with a
 union. Both deliver live values within one JavaScript runtime without replay.
+
+## Choose the integration
+
+| Task | Entry point |
+| --- | --- |
+| Local events, async iteration or Web Streams | Stay in Core. Use the examples below. |
+| RxJS observables or 1.x compatibility | Load `@codemonument/event-bus-rxjs#event-bus-rxjs`. |
+| Validate external messages and restore local classes | Use `createEventCodec` from Transport. |
+| Forward bus events to workers, tabs or Node IPC | Use `withTransport` and the matching endpoint. |
+| Integrate another communication channel | Implement `TransportEndpoint` and run `checkEndpointContract`. |
+
+For any transport task, load `@codemonument/event-bus-transport#event-bus-transport`
+from the optional package. Its examples and error reference match the installed version.
 
 ## Add or change a domain event
 

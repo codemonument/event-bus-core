@@ -17,6 +17,7 @@ off();
 - [Core API and examples](packages/core/README.md) cover EventBus, Channel, async iteration and Web Streams.
 - [Benchmarks](benchmarks/README.md) compare native dispatch with the 1.3.1 baseline.
 - [RxJS adapter](packages/rxjs/README.md) provides observable views and the 1.x compatibility class.
+- [Transport](packages/transport/README.md) validates and forwards events between workers, tabs and Node processes.
 
 For callback consumers, replace `new EventBusRxJS()` with `new EventBus()`,
 `bus.on$(Type).subscribe(fn)` with `bus.on(Type, fn)`, and `sub.unsubscribe()` with
@@ -65,17 +66,18 @@ Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same chec
 
 - `bun run check` runs `vp check` for formatting, type-aware linting and TypeScript contracts, including the negative cases in `tests/contracts.types.ts`.
 - `bun run test` runs the runtime tests with Vitest.
+- `bun run test:transport` exercises [live worker and IPC examples](packages/transport/examples), including a Chromium Service Worker restart. Install the browser once with `bunx playwright install --only-shell chromium`.
 - `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
-- `bun run check:package` builds and packs both npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the adapter consumer with Node and Bun. This requires Bash, npm and tar.
+- `bun run check:package` builds and packs all three npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the RxJS consumer with Node and Bun and the transport consumer with Node. This requires Bash, npm and tar.
   The same check runs `intent list --json` and `intent load` in the temporary consumer
-  populated from both npm tarballs. It verifies the loaded files and package versions,
+  populated from the npm tarballs. It verifies the loaded files and package versions,
   then compiles each TypeScript example as a separate strict NodeNext module against
   the packed declarations. This also covers TypeScript 7, whose compiler API the
   pinned Intent validator cannot use.
 
 Use `bun run start` for the example and `bun run build` for the ESM build and declarations.
 
-Run `bun run test:bundle` to verify that importing individual core exports excludes RxJS from a browser bundle.
+Run `bun run test:bundle` to verify that importing individual core exports excludes RxJS and Transport from a browser bundle and that the codec excludes the connection queues.
 
 ## Contributing changes
 
@@ -98,5 +100,5 @@ and repository link before publishing a new package.
 3. Run the CI checks above. In each changed package directory run
    `npm pack --dry-run` and `bunx jsr publish --dry-run`. Commit the release files.
 4. Push a bare version tag for Core (e.g. `2.0.0`). After its publish workflow
-   succeeds, push the adapter tag (e.g. `rxjs-1.0.0`) if it changed.
+   succeeds, push a tag for each changed adapter (e.g. `rxjs-1.0.0` or `transport-1.0.0`).
    Each tag publishes only the selected package to JSR and npm.

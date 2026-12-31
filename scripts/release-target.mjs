@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 
 const tag = process.env.GITHUB_REF_NAME;
-const adapter = tag?.startsWith("rxjs-");
-const target = adapter ? "rxjs" : "core";
+const target = ["rxjs", "transport"].find((name) => tag?.startsWith(name + "-")) ?? "core";
+const adapter = target !== "core";
 const load = async (name) => JSON.parse(await readFile(`packages/${target}/${name}.json`, "utf8"));
 const pkg = await load("package");
 const jsr = await load(adapter ? "deno" : "jsr");
-const expected = adapter ? `rxjs-${pkg.version}` : pkg.version;
+const expected = adapter ? `${target}-${pkg.version}` : pkg.version;
 if (
   tag !== expected ||
   pkg.name !== jsr.name ||
@@ -17,9 +17,11 @@ if (
 }
 if (adapter) {
   const name = "@codemonument/event-bus-core";
+  const dependency = target === "rxjs" ? "rxjs" : "@standard-schema/spec";
+  const range = pkg.peerDependencies[dependency] ?? pkg.dependencies[dependency];
   if (
     jsr.imports[name] !== `jsr:${name}@${pkg.peerDependencies[name]}` ||
-    jsr.imports.rxjs !== `npm:rxjs@${pkg.peerDependencies.rxjs}`
+    jsr.imports[dependency] !== `npm:${dependency}@${range}`
   ) {
     throw new Error("Adapter imports must match npm peer ranges");
   }

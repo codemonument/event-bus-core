@@ -8,7 +8,7 @@ const cwd = process.argv[2];
 const intent = (...args) => execFileSync("intent", args, { cwd, encoding: "utf8" });
 const { skills } = JSON.parse(intent("list", "--json"));
 
-for (const name of ["event-bus-core", "event-bus-rxjs"]) {
+for (const name of ["event-bus-core", "event-bus-rxjs", "event-bus-transport"]) {
   const library = `@codemonument/${name}`;
   const use = `${library}#${name}`;
   const pkg = join(cwd, "node_modules", library);
@@ -17,14 +17,20 @@ for (const name of ["event-bus-core", "event-bus-rxjs"]) {
 
   const markdown = intent("load", use);
   const packed = readFileSync(join(pkg, "skills", name, "SKILL.md"), "utf8");
-  assert.equal(markdown.trim(), packed.trim());
+  const base = `node_modules/${library}/skills/${name}/`;
+  assert.equal(markdown.trim(), packed.trim().replaceAll("](references/", `](${base}references/`));
+  const references = [...packed.matchAll(/\]\((references\/[\w-]+\.md)\)/g)].map(([, path]) =>
+    readFileSync(join(cwd, base, path), "utf8"),
+  );
   const frontmatter = YAML.parse(markdown.split("---\n")[1]);
   assert.equal(frontmatter.name, name);
   assert.equal(frontmatter.metadata.library, library);
   assert.equal(frontmatter.metadata.library_version, version);
 
   // Compile each example independently so snippets cannot share imports or bindings.
-  const examples = [...markdown.matchAll(/^```(?:ts|typescript)\n([\s\S]*?)^```$/gm)];
+  const examples = [
+    ...[markdown, ...references].join("\n").matchAll(/^```(?:ts|typescript)\n([\s\S]*?)^```$/gm),
+  ];
   assert.ok(examples.length, `Missing TypeScript examples in ${use}`);
   for (const [index, match] of examples.entries()) {
     writeFileSync(join(cwd, `skill-${name}-${index}.mts`), match[1]);

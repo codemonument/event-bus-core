@@ -10,22 +10,26 @@
     "start": "bun example/main.ts",
     "changeset": "changeset add",
     "changeset:status": "changeset status --verbose --allow-no-changes",
-    "changeset:version": "changeset version && bun scripts/sync-jsr-version.mjs && vp fmt packages/core/jsr.json packages/rxjs/deno.json && bun install --lockfile-only",
+    "changeset:version": "changeset version && bun scripts/sync-jsr-version.mjs && vp fmt packages/core/jsr.json packages/rxjs/deno.json packages/transport/deno.json && bun install --lockfile-only",
     "test": "vp test run",
     "test:bundle": "bun run build && node scripts/check-bundle.mjs",
     "build": "vp pack",
     "check": "vp check",
     "check:package": "bun run build && bash scripts/check-package.sh",
-    "test:playground": "bun run build && node playground/node/index.ts && bun playground/bun/index.ts"
+    "test:playground": "bun run build && node playground/node/index.ts && bun playground/bun/index.ts",
+    "test:transport": "bun run build && node scripts/check-transport.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
     "@tanstack/intent": "0.5.7",
     "@types/node": "^26.6.12",
     "jsr": "^0.16.1",
+    "playwright": "1.66.1",
     "rxjs": "7.8.2",
     "typescript": "^7.1.2",
-    "vite-plus": "^1.12.0"
+    "valibot": "1.5.0",
+    "vite-plus": "^1.12.0",
+    "zod": "4.6.7"
   },
   "packageManager": "bun@1.5.0"
 }

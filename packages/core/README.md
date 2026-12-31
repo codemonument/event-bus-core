@@ -93,6 +93,7 @@ for unrelated events since TypeScript can accept matching IDs and payloads.
 Listeners still match by `instanceof`, even when IDs coincide. The diagnostic
 `event.type` remains the class name by default. An ID alone does not validate
 incoming data or restore a cloned instance.
+Use the optional `@codemonument/event-bus-transport` package for validated cross-runtime delivery.
 
 ## Sharing handlers and extending a host
 

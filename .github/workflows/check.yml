@@ -23,3 +23,5 @@ jobs:
       - run: bun run test:bundle
       - run: bun run check:package
       - run: bun run test:playground
+      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: bun run test:transport
