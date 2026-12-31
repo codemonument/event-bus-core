@@ -1,32 +1,39 @@
 import assert from "node:assert/strict";
-import { EventBus } from "../packages/core/lib/event-bus/event-bus.ts";
+import { EventBus, type EventBusOptions } from "../packages/core/lib/event-bus/event-bus.ts";
+import { BusEvent } from "#core";
+type BusClass = new (options?: EventBusOptions) => EventBus;
+type Mutation = (event: object, Other: typeof Miss) => void;
 class AdaptiveBus extends EventBus {
-  constructor(options) {
+  constructor(options?: EventBusOptions) {
     super({ ...options, routing: "adaptive" });
   }
 }
 
-class Base {
-  payload = 1;
+class Base extends BusEvent<number> {
+  constructor() {
+    super(1);
+  }
 }
-class Miss {}
+class Miss extends BusEvent<void> {}
 const buses = [EventBus, AdaptiveBus];
 
-function exercise(Bus, padding) {
+function exercise(Bus: BusClass, padding: number) {
   class Child extends Base {}
-  class Other {}
-  class Custom {
-    static [Symbol.hasInstance](event) {
+  class Other extends BusEvent<void> {}
+  class Custom extends BusEvent<void> {
+    static [Symbol.hasInstance](event: unknown) {
       return event instanceof Other;
     }
   }
-  const log = [];
+  const log: unknown[] = [];
   const first = new Child();
   const controller = new AbortController();
   const bus = new Bus({
-    onListenerError: (error, event) => log.push(error.message, event === first),
+    onListenerError: (error, event) =>
+      log.push(error instanceof Error ? error.message : String(error), event === first),
   });
-  for (let i = 0; i < padding; i++) bus.on(class {}, () => log.push("unexpected"));
+  for (let i = 0; i < padding; i++)
+    bus.on(class extends BusEvent<void> {}, () => log.push("unexpected"));
   bus.on(Base, (payload) => log.push(payload));
   bus.subscribe((event) => log.push(event.constructor.name));
   bus.once(Child, () => {
@@ -57,28 +64,29 @@ function exercise(Bus, padding) {
   ]);
 }
 
-function changedMatch(Bus, mutate) {
-  class Other {}
+function changedMatch(Bus: BusClass, mutate: Mutation) {
+  class Other extends BusEvent<void> {}
   const bus = new Bus();
   let calls = 0;
-  for (let i = 0; i < 16; i++) bus.on(class {}, () => calls++);
+  for (let i = 0; i < 16; i++) bus.on(class extends BusEvent<void> {}, () => calls++);
   bus.subscribe((event) => mutate(event, Other));
   bus.on(Other, () => calls++);
   bus.emit(new Base());
   return calls;
 }
 
-function exerciseTransition(Bus) {
-  class Start {}
-  class Next {}
+function exerciseTransition(Bus: BusClass) {
+  class Start extends BusEvent<void> {}
+  class Next extends BusEvent<void> {}
   const bus = new Bus();
-  const log = [];
-  const remove = [];
+  const log: unknown[] = [];
+  const remove: (() => void)[] = [];
   bus.subscribe((event) => {
     log.push(event.constructor.name);
     if (event instanceof Start) {
       bus.emit(new Next());
-      for (let i = 0; i < 16; i++) remove.push(bus.on(class {}, () => log.push("unexpected")));
+      for (let i = 0; i < 16; i++)
+        remove.push(bus.on(class extends BusEvent<void> {}, () => log.push("unexpected")));
       bus.on(Start, () => log.push("late"));
     }
   });
@@ -94,7 +102,7 @@ function exerciseTransition(Bus) {
   assert.deepEqual(log, ["Start", "Next", "kept", "Next", "kept", "added"]);
 }
 
-function freshBus(Bus, types, mode) {
+function freshBus(Bus: BusClass, types: (typeof Base)[], mode: "setup" | "first") {
   const size = Math.ceil(8192 / types.length);
   const event = new types[0]();
   let calls = 0;
@@ -121,14 +129,19 @@ for (const Bus of buses) {
 for (const mutate of [
   (_, Other) => Object.defineProperty(Other, Symbol.hasInstance, { value: () => true }),
   (event, Other) => Object.setPrototypeOf(event, Other.prototype),
-]) {
+] satisfies Mutation[]) {
   assert.deepEqual(
     buses.map((Bus) => changedMatch(Bus, mutate)),
     [1, 0],
   );
 }
 
-function batch(Bus, types, mode, iterations) {
+function batch(
+  Bus: BusClass,
+  types: (typeof Base)[],
+  mode: "hit" | "miss" | "mixed" | "churn" | "dense",
+  iterations: number,
+) {
   const bus = new Bus();
   let calls = 0;
   const count = () => calls++;
@@ -156,10 +169,10 @@ function batch(Bus, types, mode, iterations) {
 console.log("registrations mode linear adaptive (ns/op)");
 for (const size of [1, 8, 15, 16, 32, 128, 1024]) {
   const types = Array.from({ length: size }, () => class extends Base {});
-  for (const mode of ["setup", "first", "hit", "miss", "mixed", "churn", "dense"]) {
+  for (const mode of ["setup", "first", "hit", "miss", "mixed", "churn", "dense"] as const) {
     const registrations = mode === "dense" ? Array(size).fill(types[0]) : types;
     const iterations = mode === "churn" ? 20000 : Math.max(4096, Math.ceil(100000 / size));
-    const samples = buses.map(() => []);
+    const samples: number[][] = buses.map(() => []);
     for (let round = 0; round < 9; round++) {
       for (let offset = 0; offset < buses.length; offset++) {
         const index = (round + offset) % buses.length;

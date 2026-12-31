@@ -6,7 +6,7 @@ with native TypeScript stripping for the measurement.
 ```sh
 bun install --frozen-lockfile
 bun run build
-node --expose-gc benchmarks/run.mjs
+node --expose-gc benchmarks/run.ts
 ```
 
 [Measured baseline](./baseline-1.3.1.md) for tag `1.3.1` (`43d7373`, RxJS 7.8.1)
@@ -33,7 +33,7 @@ one heap warmup. The runner compares the legacy RxJS bus, the native EventBus an
 
 ## EventBus routing
 
-Run `node benchmarks/routing.mjs` to compare the default linear mode with
+Run `node benchmarks/routing.ts` to compare the default linear mode with
 `new EventBus({ routing: "adaptive" })` using the same core source. The runner
 checks callback counts, inheritance, mixed registration order, nested FIFO,
 once, error reporting, removal, abort and late subscriptions. It also checks

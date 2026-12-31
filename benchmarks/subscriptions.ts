@@ -2,13 +2,14 @@ import { createChannel } from "../packages/core/lib/channel.ts";
 import { EventBus } from "../packages/core/lib/event-bus/event-bus.ts";
 import assert from "node:assert/strict";
 
-if (!global.gc) throw new Error("Run node --expose-gc benchmarks/subscriptions.mjs");
+if (!global.gc) throw new Error("Run node --expose-gc benchmarks/subscriptions.ts");
 
-class Event {}
+import { BusEvent } from "#core";
+class Event extends BusEvent<void> {}
 const listener = () => {};
 const count = 40_000;
 
-function median(values) {
+function median(values: number[]) {
   return values.sort((a, b) => a - b)[Math.floor(values.length / 2)].toFixed(1);
 }
 
@@ -18,8 +19,10 @@ for (const mode of ["channel", "on"]) {
   const heap = [];
   for (let pass = 0; pass < 15; pass++) {
     const bus = mode === "channel" ? createChannel() : new EventBus();
-    const add = mode === "channel" ? () => bus.subscribe(listener) : () => bus.on(Event, listener);
-    const handles = Array.from({ length: count });
+    const add = !(bus instanceof EventBus)
+      ? () => bus.subscribe(listener)
+      : () => bus.on(Event, listener);
+    const handles = Array.from<() => void>({ length: count });
     global.gc();
     const before = process.memoryUsage().heapUsed;
     const start = performance.now();
