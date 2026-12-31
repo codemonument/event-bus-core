@@ -54,7 +54,7 @@ registration leaves the count before its callback runs.
 ## Subscription-only consumers
 
 Use `ReadonlyEventBus` for consumers that need `on`, `once` and `subscribe`.
-This TypeScript interface hides `emit` at compile time. The runtime object stays the same.
+This TypeScript interface hides `emit` and `emitSettled` at compile time. The runtime object stays the same.
 
 ```ts
 import type { ReadonlyEventBus } from "@codemonument/event-bus-core";
@@ -210,9 +210,47 @@ The outermost call drains the queue synchronously, so all listeners see events i
 the same order. New listeners join on the next event. Removing a listener before
 its turn skips it. There is no replay. Avoid cycles that continuously emit new events.
 
-Synchronous listener exceptions go to `onListenerError(error, event)` in the
+With `emit`, thrown errors and rejected promises returned by listeners go to `onListenerError(error, event)` in the
 constructor options, or to `console.error` by default. Remaining listeners still run.
-Handle rejected promises in the listener itself.
+Dispatch stays synchronous. Promise rejections are reported later.
+
+## Awaiting handler results
+
+Declare the result as the third argument of `BusEvent`, or use
+`class Calculate extends defineEvent("calculate")<number, number> {}`.
+
+```ts
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Calculate extends BusEvent<number, "calculate", number> {}
+const bus = new EventBus<Calculate>();
+bus.on(Calculate, n => n * 2);
+bus.once(Calculate, async n => n + 1);
+
+const results = await bus.emitSettled(new Calculate(4));
+for (const result of results) {
+  if (result.status === "fulfilled") console.log(result.value); // 8, then 5
+  else console.error(result.reason); // unknown
+}
+```
+
+Matching `on` and `once` handlers start in registration order. Their promises
+can overlap. The returned array preserves that order, with one entry per invoked
+handler and `[]` for no matches. The result type defaults to `void`. Return any
+asynchronous work you want the bus to await. A nested emission uses the same
+synchronous FIFO queue. Its completion counts toward the parent only when a
+parent handler awaits or returns it.
+
+Thrown errors and rejected promises produce rejected entries. Pass
+`{ reportErrorsGlobal: true }` to also send them to the bus error handler.
+Await and inspect the results. A floating-promise lint rule can flag ignored
+calls. Observers registered via `subscribe` (including stream adapters) run
+without contributing results or delaying completion. Their errors always go
+to the bus error handler.
+
+Pass `{ signal }` to reject with `signal.reason` on abort. Aborting before the
+event reaches the front of the queue skips delivery. Once delivery starts,
+aborting stops the wait and leaves the handlers running.
 
 ## Channels and streams
 
@@ -248,7 +286,7 @@ values until space is available. These policies cannot slow down the producer.
 
 A successful return from `emit` does not prove that every callback succeeded.
 Collect synchronous errors and assert **after** dispatch. Throwing inside the error
-handler is also isolated. Handle rejected promises separately in your async code.
+handler is also isolated. Use `emitSettled` to test async handlers.
 
 ```ts
 import { deepStrictEqual } from "node:assert";

@@ -11,13 +11,13 @@ export function defineEvent<ID extends string>(
   id: string extends ID ? never : ID,
 ): {
   readonly id: ID;
-  new <Payload = void>(
+  new <Payload = void, Result = void>(
     payload: EventualPayload<Payload>,
-  ): BusEvent<Payload, ID> & {
+  ): BusEvent<Payload, ID, Result> & {
     readonly id: ID;
   };
 } {
-  return class<Payload = void> extends BusEvent<Payload, ID> {
+  return class<Payload = void, Result = void> extends BusEvent<Payload, ID, Result> {
     static readonly id = id;
     readonly id = id;
   };

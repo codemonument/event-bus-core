@@ -50,10 +50,12 @@ export type EventualPayload<P> = P extends void ? void : P;
  * ebus.emit(otherEvent); // this should now be allowed, since MyEvent and MyOtherEvent are now different types
  * ```
  */
-export abstract class BusEvent<TPayload, TBrand = unknown> {
+export abstract class BusEvent<TPayload, TBrand = unknown, TResult = void> {
   // This property will be filled with the name of the class extending this base
   public readonly type: string = this.constructor.name;
   declare protected readonly __brand: TBrand;
+  // Invariant so subclasses cannot narrow the result of inherited listeners.
+  declare protected readonly __result: (result: TResult) => TResult;
   constructor(public readonly payload: EventualPayload<TPayload>) {}
 }
 
@@ -62,7 +64,8 @@ export abstract class BusEvent<TPayload, TBrand = unknown> {
  * More Infos:
  * https://stackoverflow.com/questions/70472192/extract-first-generic-argument-from-type
  */
-export type ExtractGenericArgument<T> = T extends BusEvent<infer TPayload> ? TPayload : unknown;
+export type ExtractGenericArgument<T> =
+  T extends BusEvent<infer TPayload, unknown, any> ? TPayload : unknown;
 
 /**
  * Simplified ExtractGenericArgument<eventType> expression, basically just an alias
@@ -76,8 +79,12 @@ export type ExtractGenericArgument<T> = T extends BusEvent<infer TPayload> ? TPa
  */
 export type payloadOf<eventType> = ExtractGenericArgument<eventType>;
 
-/** Any event, regardless of payload or brand. */
-export type AnyBusEvent = BusEvent<unknown>;
+/** Any event, erasing payload, brand and the invariant result parameter. */
+export type AnyBusEvent = BusEvent<unknown, unknown, any>;
+
+/** The resolved result declared by an event class. */
+export type ResultOf<E extends AnyBusEvent> =
+  E extends BusEvent<unknown, unknown, infer R> ? R : never;
 
 /** For instanceof routing, including abstract bases and arbitrary constructor arguments. */
 export type EventClass<E extends AnyBusEvent> = abstract new (...args: never[]) => E;

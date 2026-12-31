@@ -1,9 +1,10 @@
+import type { Collector } from "./settled.ts";
 const threshold = 16;
 // Fall back to the full snapshot for unusually deep or cyclic proxy chains.
 const maxDepth = 64;
 
 type Key = object | null;
-type Listener<T> = (value: T) => void;
+export type Listener<T> = (value: T, collector?: Collector) => unknown;
 
 interface Entry<T> {
   listener: Listener<T>;

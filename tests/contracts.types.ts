@@ -8,6 +8,8 @@ import {
   defineEvent,
   EventBus,
   type EventClass,
+  type AnyBusEvent,
+  type SettledResult,
   type EventualPayload,
   type ReadonlyEventBus,
   type Subscription,
@@ -45,7 +47,7 @@ plain.type = "renamed";
 named.payload = { name: "Alice" };
 
 const bus = new EventBusRxJS();
-expectTypeOf(bus.eventStreamAsObservable()).toEqualTypeOf<Observable<BusEvent<unknown>>>();
+expectTypeOf(bus.eventStreamAsObservable()).toEqualTypeOf<Observable<AnyBusEvent>>();
 expectTypeOf(bus.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
 expectTypeOf(bus.on$(EventWithPayload)).toEqualTypeOf<Observable<DemoPayload>>();
 // @ts-expect-error Listeners require an event constructor.
@@ -230,3 +232,32 @@ const simpleSource: Subscribable<number> = { subscribe: () => () => {} };
 expectTypeOf(simpleSource.subscribe(() => {})).toEqualTypeOf<Unsubscribe>();
 expectTypeOf<Subscription>().toExtend<Unsubscribe>();
 expectTypeOf<Unsubscribe>().not.toExtend<Subscription>();
+
+class Calculate extends BusEvent<number, "calculate", number> {}
+class Valid extends defineEvent("valid")<string, boolean> {}
+const typed = new EventBus<Calculate | Valid>();
+typed.on(Calculate, (n) => n * 2);
+typed.once(Valid, async (text) => text.length > 0);
+expectTypeOf(typed.emitSettled(new Calculate(2))).toEqualTypeOf<Promise<SettledResult<number>[]>>();
+expectTypeOf(new EventBus().emitSettled(new Valid("test"))).toEqualTypeOf<
+  Promise<SettledResult<boolean>[]>
+>();
+expectTypeOf(typed.emitSettled(new Valid("test"), { reportErrorsGlobal: true })).toEqualTypeOf<
+  Promise<SettledResult<boolean>[]>
+>();
+expectTypeOf<Extract<SettledResult<number>, { status: "rejected" }>["reason"]>().toBeUnknown();
+expectTypeOf<payloadOf<Calculate>>().toEqualTypeOf<number>();
+// @ts-expect-error Handlers must return the declared result.
+typed.on(Calculate, () => {});
+// @ts-expect-error Even an open bus checks the selected event's async result.
+new EventBus().once(Calculate, async () => "wrong");
+// @ts-expect-error The result type is invariant.
+const _narrowResult: BusEvent<number, "calculate", number> = new (class extends BusEvent<
+  number,
+  "calculate",
+  42
+> {})(1);
+// @ts-expect-error The allowed event union also applies to emitSettled.
+void typed.emitSettled(plain);
+// @ts-expect-error Read-only views cannot dispatch.
+view.emitSettled(plain);

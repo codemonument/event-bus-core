@@ -1,4 +1,10 @@
-import type { RoutingIndex } from "./event-bus/routing-index.ts";
+import {
+  collect,
+  type Collector,
+  type EmitSettledOptions,
+  type SettledResult,
+} from "./event-bus/settled.ts";
+import type { Listener, RoutingIndex } from "./event-bus/routing-index.ts";
 import type { Subscribable, SubscribeOptions, Subscription } from "./subscribable.ts";
 import { subscription } from "./subscription.ts";
 
@@ -18,7 +24,8 @@ export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
 }
 
 interface RoutedChannel<T> extends Channel<T> {
-  subscribe(listener: (value: T) => void, options?: SubscribeOptions, type?: object): Subscription;
+  emitSettled(value: T, options?: EmitSettledOptions): Promise<SettledResult<unknown>[]>;
+  subscribe(listener: Listener<T>, options?: SubscribeOptions, type?: object): Subscription;
 }
 
 /** Internal channel with an optional snapshot selector for EventBus. */
@@ -26,8 +33,8 @@ export function createRoutedChannel<T>(
   options: ChannelOptions<T> = {},
   index?: RoutingIndex<T>,
 ): RoutedChannel<T> {
-  const listeners = new Set<(value: T) => void>();
-  const queue: T[] = [];
+  const listeners = new Set<Listener<T>>();
+  const queue: { value: T; collector?: Collector }[] = [];
 
   function reportError(error: unknown, value: T) {
     try {
@@ -45,6 +52,32 @@ export function createRoutedChannel<T>(
     }
   }
 
+  function dispatch(value: T, collector?: Collector) {
+    queue.push({ value, collector });
+    if (queue.length > 1) return;
+    try {
+      // Visit nested emissions synchronously, even while their parents await them.
+      for (const { value: current, collector: pending } of queue) {
+        if (pending?.signal?.aborted) continue;
+        const snapshot = index?.snapshot(current) ?? [...listeners];
+        for (const listener of snapshot) {
+          if (!listeners.has(listener)) continue;
+          try {
+            const result = listener(current, pending);
+            if (result != null && (typeof result === "object" || typeof result === "function")) {
+              void Promise.resolve(result).catch((error) => reportError(error, current));
+            }
+          } catch (error) {
+            reportError(error, current);
+          }
+        }
+        pending?.finish();
+      }
+    } finally {
+      queue.length = 0;
+    }
+  }
+
   return {
     listenerCount() {
       return listeners.size;
@@ -54,7 +87,9 @@ export function createRoutedChannel<T>(
       if (signal?.aborted) return subscription(() => {});
 
       // Each registration has its own identity, even for the same listener.
-      const registration = (value: T) => listener(value);
+      const registration: Listener<T> = type
+        ? (value, collector) => listener(value, collector)
+        : (value) => listener(value);
       const unindex = index?.add(registration, type);
       listeners.add(registration);
       function off() {
@@ -67,26 +102,14 @@ export function createRoutedChannel<T>(
     },
 
     emit(value) {
-      if (!listeners.size && !queue.length) return;
-      queue.push(value);
-      if (queue.length > 1) return;
-
-      try {
-        // The array iterator also visits values appended by nested emits.
-        for (const current of queue) {
-          const snapshot = index?.snapshot(current) ?? [...listeners];
-          for (const listener of snapshot) {
-            if (!listeners.has(listener)) continue;
-            try {
-              listener(current);
-            } catch (error) {
-              reportError(error, current);
-            }
-          }
-        }
-      } finally {
-        queue.length = 0;
-      }
+      if (listeners.size || queue.length) dispatch(value);
+    },
+    emitSettled(value, options) {
+      return collect(
+        (collector) => dispatch(value, collector),
+        (error) => reportError(error, value),
+        options,
+      );
     },
   };
 }

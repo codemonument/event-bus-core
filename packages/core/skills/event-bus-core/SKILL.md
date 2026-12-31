@@ -82,8 +82,12 @@ starts on the next event and `once` detaches before invocation. Each direct
 registration has independent, idempotent cleanup.
 
 Collect synchronous failures via `onListenerError` and assert after the outer
-emit returns. Throws in listeners and in the reporter are isolated. Dispatch
-does not await promises, so handle rejections inside the listener.
+emit returns. Throws in listeners and in the reporter are isolated. `emit`
+reports returned promise rejections later. For typed results declare
+`BusEvent<Payload, Brand, Result>` and await `bus.emitSettled(event)`.
+Inspect each fulfilled value or rejected reason in registration order.
+Use `reportErrorsGlobal: true` to also report failures centrally.
+`subscribe` observers never contribute results.
 
 ## Bound a slow reader
 

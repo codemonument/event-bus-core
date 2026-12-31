@@ -24,7 +24,12 @@ export function withRxJS<Allowed extends AnyBusEvent>(
   bus: ReadonlyEventBus<Allowed>,
 ): RxEventStreams<Allowed> {
   return {
-    on$: (type) => new Observable((observer) => bus.on(type, (value) => observer.next(value))),
+    on$: (type) =>
+      new Observable((observer) =>
+        bus.subscribe((event) => {
+          if (event instanceof type) observer.next(event.payload);
+        }),
+      ),
     eventStreamAsObservable: () => toObservable(bus),
   };
 }
