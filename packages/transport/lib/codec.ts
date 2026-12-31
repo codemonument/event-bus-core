@@ -1,4 +1,4 @@
-import type { AnyBusEvent } from "@codemonument/event-bus-core";
+import type { AnyBusEvent, NewableBusEvent } from "@codemonument/event-bus-core";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 export type TransportErrorCode =
@@ -55,8 +55,8 @@ export interface EventCodec<E extends AnyBusEvent> {
   tryDecodeAsync(this: void, message: unknown): Promise<Result<E, TransportError>>;
 }
 
-type EventClass = (new (...args: never[]) => AnyBusEvent) & { readonly id?: string };
-type Payload<C extends EventClass> = InstanceType<C>["payload"];
+type TransportEventClass = (new (...args: never[]) => AnyBusEvent) & { readonly id?: string };
+type Payload<C extends TransportEventClass> = InstanceType<C>["payload"];
 type Validation<P> =
   | { schema: StandardSchemaV1<unknown, P>; validate?: never; payload?: never }
   | { validate: (value: unknown) => value is P; schema?: never; payload?: never }
@@ -64,12 +64,12 @@ type Validation<P> =
       ? { payload: false; schema?: never; validate?: never; serialize?: never }
       : never);
 
-export type Registration<C extends EventClass> = {
+export type Registration<C extends TransportEventClass> = {
   event: C;
   serialize?: (payload: Payload<C>) => unknown;
 } & (C extends { readonly id: string } ? { id?: string } : { id: string }) &
   Validation<Payload<C>> &
-  (C extends new (payload: Payload<C>) => AnyBusEvent
+  (C extends NewableBusEvent<InstanceType<C>>
     ? { create?: (payload: Payload<C>) => InstanceType<C> }
     : { create: (payload: Payload<C>) => InstanceType<C> });
 
@@ -84,7 +84,9 @@ interface Entry<E> {
   create?: (value: never) => E;
 }
 
-export function createEventCodec<const Classes extends readonly EventClass[]>(registrations: {
+export function createEventCodec<
+  const Classes extends readonly TransportEventClass[],
+>(registrations: {
   [K in keyof Classes]: { event: Classes[K] } & Registration<NoInfer<Classes[K]>>;
 }): EventCodec<InstanceType<Classes[number]>> {
   type E = InstanceType<Classes[number]>;

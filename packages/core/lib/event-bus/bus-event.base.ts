@@ -76,44 +76,13 @@ export type ExtractGenericArgument<T> = T extends BusEvent<infer TPayload> ? TPa
  */
 export type payloadOf<eventType> = ExtractGenericArgument<eventType>;
 
-/**
- * Allows to ensure, that a certain type
- * - can be instantiated with calling `new`
- *   (this is needed to be able to use the type in question with `instanceof`)
- * - has a parameter `payload` which is of type P, unless
- * - P is `void`, in this case it's not allowed to pass anything to this constructor!
- *   (expressed via the conditional `never` type)
- *
- * Technical Details:
- * Actually, this interface does NOT define the class type,
- * but defines the shape of a FUNCTION (like the @FunctionalInterface in Java).
- * Reason: A typescript class name (like Map) internally refers to the constructor of a class,
- * which happens to have more things attached to it's prototype!
- *
- * Imagination:
- * Think of NewableBusEvent interface as a Factory, which nows how to construct stuff with new.
- * In this case, it knows, how to construct instances of E (the event type)
- * See: https://stackoverflow.com/questions/13407036/how-does-interfaces-with-construct-signatures-work
- */
-
-export interface NewableBusEvent<TBusEvent extends BusEvent<payloadOf<TBusEvent>>> {
-  /**
-   * @param payload - The payload of the event. Typed to TPayload, extracted from TBusEvent
-   */
-  new <TPayload extends payloadOf<TBusEvent>>(payload: TPayload): TBusEvent;
-}
-
-/**
- * A type that matches any BusEvent, regardless of the payload type.
- */
+/** Any event, regardless of payload or brand. */
 export type AnyBusEvent = BusEvent<unknown>;
 
-// -- EXPERIMENTAL: NEW HELPER TYPES FOR CONSTRAINING THE ALLOWED EVENTS ON AN EVENT BUS --
+/** For instanceof routing, including abstract bases and arbitrary constructor arguments. */
+export type EventClass<E extends AnyBusEvent> = abstract new (...args: never[]) => E;
 
-// Helper: Extract the constructor for a single event type
-type EventConstructorFor<E extends AnyBusEvent> = new (payload: payloadOf<E>) => E;
-
-// Helper: For a union of events, get a union of their constructors
-type _EventConstructors<T extends AnyBusEvent> = T extends AnyBusEvent
-  ? EventConstructorFor<T>
-  : never;
+/** A concrete event constructible from its payload alone. A void payload may be omitted. */
+export interface NewableBusEvent<E extends AnyBusEvent> {
+  new (payload: E["payload"]): E;
+}

@@ -51,6 +51,26 @@ registrations. Each registration counts separately, even for the same callback.
 The bus counts `on`, `once` and `subscribe` across all event classes. A `once`
 registration leaves the count before its callback runs.
 
+## Subscription-only consumers
+
+Use `ReadonlyEventBus` for consumers that need `on`, `once` and `subscribe`.
+This TypeScript interface hides `emit` at compile time. The runtime object stays the same.
+
+```ts
+import type { ReadonlyEventBus } from "@codemonument/event-bus-core";
+
+function logMessages(events: ReadonlyEventBus<Message | Closed>) {
+  return events.on(Message, text => console.log(text));
+}
+
+const stopLogging = logMessages(bus);
+```
+
+Use `EventClass<E>` for routing with `instanceof`. Abstract bases and classes with
+extra constructor arguments work here. Use `NewableBusEvent<E>` when calling
+`new Constructor(payload)`. A void payload may be omitted. Events that require
+additional arguments need a factory for construction.
+
 ## Adaptive routing
 
 The default `routing: "linear"` checks every subscription. For a long-lived bus

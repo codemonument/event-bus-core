@@ -7,7 +7,10 @@ import {
   BusEvent,
   defineEvent,
   EventBus,
+  type EventClass,
   type EventualPayload,
+  type ReadonlyEventBus,
+  type Unsubscribe,
   type NewableBusEvent,
   type payloadOf,
 } from "../packages/core/mod.ts";
@@ -145,6 +148,72 @@ new DraftSaved();
 new DraftClosed("42");
 // @ts-expect-error A widened string loses the discriminant.
 defineEvent("draft" as string);
+
+const view: ReadonlyEventBus<DraftSaved | DraftClosed> = drafts;
+const options = { signal: new AbortController().signal };
+expectTypeOf(
+  view.subscribe((event) => {
+    expectTypeOf(event).toEqualTypeOf<DraftSaved | DraftClosed>();
+  }, options),
+).toEqualTypeOf<Unsubscribe>();
+expectTypeOf(
+  view.on(
+    DraftSaved,
+    (value) => {
+      expectTypeOf(value).toEqualTypeOf<string>();
+    },
+    options,
+  ),
+).toEqualTypeOf<Unsubscribe>();
+expectTypeOf(view.once(DraftClosed, () => {}, options)).toEqualTypeOf<Unsubscribe>();
+expectTypeOf(withRxJS(view).eventStreamAsObservable()).toEqualTypeOf<
+  Observable<DraftSaved | DraftClosed>
+>();
+// @ts-expect-error The subscription-only view cannot emit.
+view.emit(new DraftClosed());
+// @ts-expect-error Read-only subscriptions preserve event brands.
+view.on(DraftDeleted, () => {});
+// @ts-expect-error once requires the selected payload type.
+view.once(DraftSaved, (payload: number) => payload.toFixed());
+
+abstract class TextBase extends BusEvent<string> {}
+class Contextual extends TextBase {
+  constructor(
+    text: string,
+    readonly context: number,
+  ) {
+    super(text);
+  }
+}
+expectTypeOf(TextBase).toExtend<EventClass<TextBase>>();
+expectTypeOf(Contextual).toExtend<EventClass<TextBase>>();
+expectTypeOf(TextBase).not.toExtend<NewableBusEvent<TextBase>>();
+expectTypeOf(Contextual).not.toExtend<NewableBusEvent<Contextual>>();
+expectTypeOf(DraftDeleted).not.toExtend<NewableBusEvent<DraftSaved>>();
+expectTypeOf(DraftDeleted).not.toExtend<EventClass<DraftSaved>>();
+expectTypeOf(plain).not.toExtend<EventClass<PlainEvent>>();
+const route: EventClass<TextBase> = Contextual;
+pluginHost.on(route, (text) => expectTypeOf(text).toEqualTypeOf<string>());
+// @ts-expect-error Routing does not guarantee a concrete constructor.
+new route();
+
+const SavedCtor: NewableBusEvent<DraftSaved> = DraftSaved;
+const ClosedCtor: NewableBusEvent<DraftClosed> = DraftClosed;
+expectTypeOf(new SavedCtor("42")).toEqualTypeOf<DraftSaved>();
+expectTypeOf(new ClosedCtor()).toEqualTypeOf<DraftClosed>();
+new ClosedCtor(undefined);
+// @ts-expect-error A concrete constructor requires the non-void payload.
+new SavedCtor();
+// @ts-expect-error The payload must be a string.
+new SavedCtor(42);
+// @ts-expect-error A void event rejects payloads.
+new ClosedCtor("42");
+// @ts-expect-error Constructors must accept the full payload type.
+const _narrow: NewableBusEvent<TextBase> = class extends TextBase {
+  constructor(text: "only") {
+    super(text);
+  }
+};
 
 const adaptive = new EventBus<EventWithPayload>({ routing: "adaptive" });
 adaptive.on(EventWithPayload, (payload) => {

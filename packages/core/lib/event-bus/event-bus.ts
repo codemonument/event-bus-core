@@ -1,10 +1,13 @@
 import { RoutingIndex } from "./routing-index.ts";
 import { createRoutedChannel, type ChannelOptions } from "../channel.ts";
 import type { Subscribable, SubscribeOptions, Unsubscribe } from "../subscribable.ts";
-import type { AnyBusEvent } from "./bus-event.base.ts";
+import type { AnyBusEvent, EventClass } from "./bus-event.base.ts";
 
-/** Only used for instanceof checks. Constructors may take arbitrary arguments. */
-type EventClass<E> = abstract new (...args: never[]) => E;
+/** Subscription-only view of a bus for consumers that should not emit events. */
+export interface ReadonlyEventBus<Allowed extends AnyBusEvent = AnyBusEvent> extends Pick<
+  EventBus<Allowed>,
+  "subscribe" | "on" | "once"
+> {}
 
 export interface EventBusOptions<T = AnyBusEvent> extends ChannelOptions<T> {
   /** Opt in to prototype indexing for buses with many distinct event classes. */

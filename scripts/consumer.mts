@@ -2,6 +2,9 @@ import {
   BusEvent,
   defineEvent,
   EventBus,
+  type EventClass,
+  type NewableBusEvent,
+  type ReadonlyEventBus,
   createChannel,
   toAsyncIterable,
   toReadableStream,
@@ -12,8 +15,11 @@ class Other extends BusEvent<string, "other"> {}
 
 const bus = new EventBus<Message>();
 const received: string[] = [];
-bus.on(Message, (payload) => received.push(payload));
-bus.emit(new Message("hello"));
+const view: ReadonlyEventBus<Message> = bus;
+const route: EventClass<Message> = Message;
+const MessageCtor: NewableBusEvent<Message> = Message;
+view.on(route, (payload) => received.push(payload));
+bus.emit(new MessageCtor("hello"));
 if (received.length !== 1 || received[0] !== "hello") {
   throw new Error("Expected one message from the installed package");
 }

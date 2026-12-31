@@ -2,7 +2,8 @@ import { filter, map, Observable, Subject } from "rxjs";
 import {
   type AnyBusEvent,
   type AsyncIterableOptions,
-  type EventBus,
+  type EventClass,
+  type ReadonlyEventBus,
   type Subscribable,
   type Unsubscribe,
   toAsyncIterable,
@@ -13,8 +14,6 @@ export function toObservable<T>(source: Subscribable<T>): Observable<T> {
   return new Observable<T>((observer) => source.subscribe((value) => observer.next(value)));
 }
 
-type EventClass<E> = abstract new (...args: never[]) => E;
-
 export interface RxEventStreams<Allowed extends AnyBusEvent> {
   on$<E extends Allowed>(type: EventClass<E>): Observable<E["payload"]>;
   eventStreamAsObservable(): Observable<Allowed>;
@@ -22,7 +21,7 @@ export interface RxEventStreams<Allowed extends AnyBusEvent> {
 
 /** A read-only view over the same bus. Dispatch still uses the bus's FIFO queue. */
 export function withRxJS<Allowed extends AnyBusEvent>(
-  bus: EventBus<Allowed>,
+  bus: ReadonlyEventBus<Allowed>,
 ): RxEventStreams<Allowed> {
   return {
     on$: (type) => new Observable((observer) => bus.on(type, (value) => observer.next(value))),
