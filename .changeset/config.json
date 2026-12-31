@@ -1,6 +1,13 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
   "baseBranch": "main",
+  "linked": [
+    [
+      "@codemonument/event-bus-core",
+      "@codemonument/event-bus-rxjs",
+      "@codemonument/event-bus-transport"
+    ]
+  ],
   "access": "public",
   "changelog": "@changesets/cli/changelog",
   "format": false,

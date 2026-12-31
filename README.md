@@ -1,6 +1,6 @@
 # Event Bus Core
 
-Core 2 provides typed events, channels, async iterators and Web Streams without runtime dependencies.
+Core 3 provides typed events, channels, async iterators and Web Streams without runtime dependencies.
 The [1.x guide](docs/v1.md) covers the original RxJS API.
 
 ```ts
@@ -13,7 +13,7 @@ bus.emit(new Connected("Ada"));
 off();
 ```
 
-- [Migration from 1.x](docs/migration.md) covers native, mixed and compatibility consumers.
+- [Migration from 2.x and 1.x](docs/migration.md) covers native, mixed and compatibility consumers.
 - [Core API and examples](packages/core/README.md) cover EventBus, Channel, async iteration and Web Streams.
 - [Benchmarks](benchmarks/README.md) compare native dispatch with the 1.3.1 baseline.
 - [RxJS adapter](packages/rxjs/README.md) provides observable views and the 1.x compatibility class.
@@ -43,21 +43,21 @@ For workers, tabs, sockets or separate processes, use a transport with stable
 message IDs and validated payloads. Reconstruct local events at the boundary.
 Structured cloning loses the prototype, duplicate module copies can have distinct
 constructors, and minification can change `event.type`. For durable delivery,
-retries or replay, use a queue or event log. If a caller needs to await a result,
-use a request/response API. Synchronous dispatch does not await listener promises.
+retries or replay, use a queue or event log. Use `handleTyped` or `handleTypedOnce` to provide results for an exact event class and
+`emitSettled` to collect them. Synchronous dispatch does not await listener promises.
 
 See the [design decisions and roadmap](docs/product.md) for the reasoning behind these choices.
 
 ## Agent Skills
 
-The npm packages include separate consumer skills for [Core](packages/core/skills/event-bus-core/SKILL.md)
-and [RxJS](packages/rxjs/skills/event-bus-rxjs/SKILL.md). Run these commands in a
+The npm packages include separate consumer skills for [Core](packages/core/skills/event-bus-core/SKILL.md), [RxJS](packages/rxjs/skills/event-bus-rxjs/SKILL.md) and [Transport](packages/transport/skills/event-bus-transport/SKILL.md). Run these commands in a
 consumer project for the packages you have installed.
 
 ```sh
 npx @tanstack/intent@0.5.7 list
 npx @tanstack/intent@0.5.7 load @codemonument/event-bus-core#event-bus-core
 npx @tanstack/intent@0.5.7 load @codemonument/event-bus-rxjs#event-bus-rxjs
+npx @tanstack/intent@0.5.7 load @codemonument/event-bus-transport#event-bus-transport
 ```
 
 ## Development
@@ -69,6 +69,7 @@ Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same chec
 - `bun run test:transport` exercises [live worker and IPC examples](packages/transport/examples), including a Chromium Service Worker restart. Install the browser once with `bunx playwright install --only-shell chromium`.
 - `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
 - `bun run check:package` builds and packs all three npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the RxJS consumer with Node and Bun and the transport consumer with Node. This requires Bash, npm and tar.
+  It also installs the three tarballs with strict peers in ignored directories under `playground/.release/`, runs `npm ls` and exercises consumers with RxJS 7.8.1 and 7.8.2.
   The same check runs `intent list --json` and `intent load` in the temporary consumer
   populated from the npm tarballs. It verifies the loaded files and package versions,
   then compiles each TypeScript example as a separate strict NodeNext module against
@@ -99,6 +100,21 @@ and repository link before publishing a new package.
    (`metadata.library_version`). Review the guidance against any changed APIs.
 3. Run the CI checks above. In each changed package directory run
    `npm pack --dry-run` and `bunx jsr publish --dry-run`. Commit the release files.
-4. Push a bare version tag for Core (e.g. `2.0.0`). After its publish workflow
-   succeeds, push a tag for each changed adapter (e.g. `rxjs-1.0.0` or `transport-1.0.0`).
+4. Push a bare version tag for Core (e.g. `3.0.0`). After its publish workflow
+   succeeds, verify Core is available on both registries. Then push a tag for each changed adapter (e.g. `rxjs-3.0.0` or `transport-3.0.0`).
    Each tag publishes only the selected package to JSR and npm.
+
+Changesets links the packages so those released together share a version.
+The adapters skip 2.x to align with Core 3. Unchanged packages can stay at their
+previous version. Verify every adapter peer range before tagging.
+
+### Retry a partial release
+
+Rerun the failed Publish workflow on the original tag and commit. The workflow
+checks the full JSR file list and SHA-256 checksums (including expanded imports)
+and npm tarball integrity before skipping an existing version. A missing version
+is published. If JSR succeeded and npm failed, this retries npm alone.
+On a mismatch or registry error, stop and investigate the tag, build tools,
+registry metadata and JSR import expansion. Never move a tag or overwrite a
+published version. For changed contents prepare a new version and tag.
+Verify both registries before releasing dependent packages.

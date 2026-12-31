@@ -6,3 +6,4 @@ npm
 
 node_modules
 packages/*/dist/
+/playground/.release/

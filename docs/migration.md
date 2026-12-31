@@ -1,11 +1,50 @@
-# Migrating from 1.x to Core 2
+# Migrating to Core 3
 
-For the native API, install `@codemonument/event-bus-core@^2`. In this repository, run
+## From Core 2.x
+
+Upgrade Core and the adapters you use together. RxJS and Transport skip 2.x.
+Use `@codemonument/event-bus-core@^3`, `@codemonument/event-bus-rxjs@^3`
+with `rxjs@^7.8.1`, and `@codemonument/event-bus-transport@^3` as needed.
+Applications staying on Core 2 should keep their compatible 1.x adapters.
+
+- Replace `EventBusGroup` and `unsubscribeAll()` with a shared AbortController.
+  Create a fresh controller for each lifetime. Bind methods explicitly in place
+  of `callbackContext`. Replace `EventGroupCallback`, `EventGroupErrorCallback`
+  and `defaultErrorCallback` with ordinary callbacks, local error handling or
+  `onListenerError`. For scoped cleanup use `using` or `DisposableStack`.
+- Existing cleanup calls still work. Custom channels must implement
+  `listenerCount(): number` and return callable `Subscription` handles with
+  `[Symbol.dispose]`. Plain `Subscribable` sources may return ordinary functions.
+- Use `ReadonlyEventBus<E>` for subscribers, `EventClass<E>` for routing and
+  `NewableBusEvent<E>` for construction. Replace `new C<P>(payload)` with
+  `new C(payload)`. Supply a Transport factory for additional required arguments.
+- `emit` still drains synchronously. Returned promise rejections now reach
+  `onListenerError`. Use `emitSettled` for ordered results from matching
+  `handleTyped` and `handleTypedOnce` registrations. Keep `on`, `once` and `subscribe` for
+  observation. Handlers match only the exact class. Both emission methods invoke
+  them, including one-shot handlers.
+
+```ts
+import { EventBus, defineEvent } from "@codemonument/event-bus-core";
+
+class Saved extends defineEvent("saved")<string> {}
+const bus = new EventBus<Saved>();
+const lifetime = new AbortController();
+const model = { last: "", update(id: string) { this.last = id; } };
+bus.on(Saved, model.update.bind(model), { signal: lifetime.signal });
+bus.once(Saved, id => console.log(id), { signal: lifetime.signal });
+bus.emit(new Saved("42"));
+lifetime.abort();
+```
+
+## Migrating from 1.x to Core 3
+
+For the native API, install `@codemonument/event-bus-core@^3`. In this repository, run
 `bun install --frozen-lockfile` and `bun run test:playground` to exercise local builds.
 
 ## Choose a migration path
 
-| Existing use | Core 2 equivalent |
+| Existing use | Core 3 equivalent |
 | --- | --- |
 | `bus.emit(event)` | Unchanged |
 | `bus.on$(Message).subscribe(fn)` | `bus.on(Message, fn)` |
@@ -27,7 +66,7 @@ The [Bun example](../playground/bun/index.ts) combines a callback with an operat
 
 If code depends on immediate nested dispatch or RxJS error reporting, import
 `EventBusRxJS` from the [adapter package](../packages/rxjs/README.md) instead.
-Keep importing event classes and groups from Core. This path preserves the 1.x
+Keep importing event classes from Core. Use RxJS `Subscription.add()` for grouped cleanup. This path preserves the 1.x
 observable API while you migrate individual consumers.
 
 ## Initial state followed by updates

@@ -22,6 +22,13 @@ for (const name of ["event-bus-core", "event-bus-rxjs", "event-bus-transport"]) 
   const references = [...packed.matchAll(/\]\((references\/[\w-]+\.md)\)/g)].map(([, path]) =>
     readFileSync(join(cwd, base, path), "utf8"),
   );
+  const readme = readFileSync(join(pkg, "README.md"), "utf8");
+  const major = Math.max(3, Number(version.split(".")[0]));
+  for (const [, dependency, range] of (readme + "\n" + markdown).matchAll(
+    /@codemonument\/event-bus-(core|rxjs|transport)@\^(\d+)/g,
+  )) {
+    assert.equal(Number(range), major, `Stale ${dependency} install guidance in ${name}`);
+  }
   const frontmatter = YAML.parse(markdown.split("---\n")[1]);
   assert.equal(frontmatter.name, name);
   assert.equal(frontmatter.metadata.library, library);

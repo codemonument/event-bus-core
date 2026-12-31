@@ -9,7 +9,7 @@ metadata:
 
 # Event Bus RxJS
 
-Use the adapter with peers `@codemonument/event-bus-core@^2.0.0` and
+Use the adapter with peers `@codemonument/event-bus-core@^3.0.0` and
 `rxjs@^7.8.1`. Keep the original bus as the producer. Call `withRxJS(bus)`
 once to expose a read-only view to observable consumers.
 

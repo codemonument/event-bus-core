@@ -41,3 +41,19 @@ tsc --ignoreConfig --strict --types node --module NodeNext --target ES2022 --out
 for example in "$consumer"/out/skill-event-bus-transport-*.mjs; do
   node "$example"
 done
+
+# Exercise npm's actual peer resolver in a hidden, ignored playground.
+mkdir -p playground/.release
+matrix=$(mktemp -d "$PWD/playground/.release/npm.XXXXXXXX")
+trap 'rm -rf "$consumer" "$matrix"' EXIT
+for rxjs in 7.8.1 7.8.2; do
+  target="$matrix/$rxjs"
+  mkdir "$target"
+  echo '{"private":true,"type":"module"}' > "$target/package.json"
+  npm --prefix "$target" install --workspaces=false --strict-peer-deps --ignore-scripts --no-audit --no-fund "$consumer"/*.tgz "rxjs@$rxjs"
+  npm --prefix "$target" ls --all --workspaces=false
+  cp "$consumer"/consumer*.mts "$target/"
+  tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$target/out" "$target"/consumer*.mts
+  for fixture in "$target"/out/consumer*.mjs; do node "$fixture"; done
+done
+node --expose-gc scripts/check-cancellation.mjs
