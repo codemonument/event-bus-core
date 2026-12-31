@@ -13,6 +13,12 @@ it("resumes a partial release only when the published files match", async () => 
     jsr: true,
     npm: true,
   });
+  expect(
+    await releaseState(config, manifest, integrity, registry(null, { dist: { integrity } })),
+  ).toEqual({
+    jsr: true,
+    npm: false,
+  });
   expect(await releaseState(config, manifest, integrity, registry({ manifest }, null))).toEqual({
     jsr: false,
     npm: true,
