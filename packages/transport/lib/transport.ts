@@ -46,9 +46,13 @@ function reporter(handler: TransportOptions["onError"]) {
   };
 }
 
-function queue(capacity: number, report: (error: TransportError) => void) {
+function validateCapacity(capacity: number) {
   if (!Number.isSafeInteger(capacity) || capacity < 1)
     throw new RangeError("Expected positive transport capacity");
+}
+
+function queue(capacity: number, report: (error: TransportError) => void) {
+  validateCapacity(capacity);
   type Job = { run: () => void | Promise<void>; done: () => void };
   const pending: Job[] = [];
   let active = false;
@@ -87,10 +91,12 @@ export function withTransport<A extends AnyBusEvent, E extends A>(
   codec: EventCodec<E>,
   defaults: TransportOptions = {},
 ): Transport {
+  const defaultCapacity = defaults.capacity ?? 256;
+  validateCapacity(defaultCapacity);
   let disposed = false;
   const stops = new Set<Unsubscribe>();
   function scope(options: TransportOptions = {}) {
-    const capacity = options.capacity ?? defaults.capacity ?? 256;
+    const capacity = options.capacity ?? defaultCapacity;
     const report = reporter(options.onError ?? defaults.onError);
     const incoming = queue(capacity, report);
     const received = new WeakSet<E>();

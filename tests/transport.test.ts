@@ -115,6 +115,15 @@ describe("event codec", () => {
   });
 });
 describe("transport", () => {
+  it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
+    "rejects invalid default capacity %s at construction",
+    (capacity) => {
+      const { signal } = new AbortController();
+      expect(() => withTransport(new EventBus(), codec, { capacity, signal })).toThrow(RangeError);
+      expect(getEventListeners(signal, "abort")).toHaveLength(0);
+    },
+  );
+
   it("isolates echoes per connection and forwards nested local events", async () => {
     const bus = new EventBus();
     const transport = withTransport(bus, codec);
