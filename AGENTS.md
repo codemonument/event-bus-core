@@ -13,3 +13,9 @@ existing Bun and Node.js tooling for these tasks.
 
 Write all scripts and benchmarks in TypeScript (`.ts`). Only example files
 may use JavaScript (`.js` or `.mjs`).
+
+# npm release verification
+
+After a successful npm publish, wait at least 60 seconds before checking the
+npm registry for the new version. If the registry returns HTTP 404, retry
+the check at intervals to allow time for the release to propagate.
