@@ -1,5 +1,6 @@
+import { getEventListeners } from "node:events";
 import { expect, it, vi } from "vite-plus/test";
-import { BusEvent, EventBus, EventBusGroup, toAsyncIterable } from "../packages/core/mod.ts";
+import { BusEvent, EventBus, toAsyncIterable } from "../packages/core/mod.ts";
 
 class Message extends BusEvent<string> {}
 class Reply extends Message {}
@@ -63,15 +64,15 @@ it("allows cancelling a one-shot registration before a match", () => {
   expect(callback).not.toHaveBeenCalled();
 });
 
-it("supports independent group and async subscriptions", async () => {
+it("supports independent scoped and async subscriptions", async () => {
   const bus = new EventBus<Message>();
-  const group = new EventBusGroup(bus);
   const listener = vi.fn();
-  group.on(Message, listener);
+  const controller = new AbortController();
+  bus.on(Message, listener, { signal: controller.signal });
   const reader = toAsyncIterable(bus)[Symbol.asyncIterator]();
   expect(bus.listenerCount()).toBe(2);
   bus.emit(new Message("first"));
-  group.unsubscribeAll();
+  controller.abort();
   expect(bus.listenerCount()).toBe(1);
   bus.emit(new Message("second"));
   expect(listener).toHaveBeenCalledExactlyOnceWith("first");
@@ -79,4 +80,23 @@ it("supports independent group and async subscriptions", async () => {
   expect((await reader.next()).value.payload).toBe("second");
   await reader.return?.();
   expect(bus.listenerCount()).toBe(0);
+});
+
+it("removes duplicate registrations independently and detaches abort handlers", () => {
+  const bus = new EventBus<Message>();
+  const listener = vi.fn();
+  const controller = new AbortController();
+  const off = bus.on(Message, listener, { signal: controller.signal });
+  const other = bus.on(Message, listener);
+  bus.subscribe(() => {});
+  expect(bus.listenerCount()).toBe(3);
+  off();
+  off();
+  expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
+  controller.abort();
+  expect(bus.listenerCount()).toBe(2);
+  bus.emit(new Reply("hello"));
+  expect(listener).toHaveBeenCalledExactlyOnceWith("hello");
+  other();
+  expect(bus.listenerCount()).toBe(1);
 });

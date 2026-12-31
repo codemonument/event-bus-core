@@ -1,6 +1,6 @@
 import { getEventListeners } from "node:events";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createChannel, EventBus, EventBusGroup, type Subscribable } from "../packages/core/mod.ts";
+import { createChannel, EventBus, type Subscribable } from "../packages/core/mod.ts";
 import { EventBusRxJS } from "../packages/rxjs/mod.ts";
 import { EventWithPayload, PlainEvent } from "./_testdata/events.mock.ts";
 
@@ -84,41 +84,6 @@ describe("abortable subscriptions", () => {
     bus.emit(new PlainEvent());
     expect(counts).toEqual([0]);
     stop();
-  });
-
-  it("cleans up group registrations even with a one-argument source", () => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    const channel = createChannel<PlainEvent>();
-    const group = new EventBusGroup<PlainEvent>({ subscribe: (fn) => channel.subscribe(fn) });
-    const listener = vi.fn();
-    group.on(PlainEvent, listener, { signal });
-    group.on(PlainEvent, listener, { signal: AbortSignal.abort() });
-    controller.abort();
-    channel.emit(new PlainEvent());
-    expect(listener).not.toHaveBeenCalled();
-    const other = new AbortController();
-    group.on(PlainEvent, listener, { signal: other.signal });
-    group.unsubscribeAll();
-    expect(getEventListeners(other.signal, "abort")).toHaveLength(0);
-  });
-
-  it("keeps registrations added during group cleanup", () => {
-    const channel = createChannel<PlainEvent>();
-    const listener = vi.fn();
-    const group = new EventBusGroup<PlainEvent>({
-      subscribe(fn) {
-        const off = channel.subscribe(fn);
-        return () => {
-          off();
-          group.on(PlainEvent, listener);
-        };
-      },
-    });
-    group.on(PlainEvent, listener, { signal: new AbortController().signal });
-    group.unsubscribeAll();
-    channel.emit(new PlainEvent());
-    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it("releases the RxJS subscription and its abort handler on either cleanup path", () => {

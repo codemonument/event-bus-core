@@ -7,7 +7,6 @@ import {
   BusEvent,
   defineEvent,
   EventBus,
-  EventBusGroup,
   type EventualPayload,
   type NewableBusEvent,
   type payloadOf,
@@ -46,16 +45,6 @@ expectTypeOf(bus.on$(PlainEvent)).toEqualTypeOf<Observable<void>>();
 expectTypeOf(bus.on$(EventWithPayload)).toEqualTypeOf<Observable<DemoPayload>>();
 // @ts-expect-error Listeners require an event constructor.
 bus.on$(plain);
-
-const group = new EventBusGroup(bus);
-group.on(PlainEvent, (payload) => {
-  expectTypeOf(payload).toEqualTypeOf<void>();
-});
-group.on(EventWithPayload, (payload) => {
-  expectTypeOf(payload).toEqualTypeOf<DemoPayload>();
-});
-// @ts-expect-error The callback must accept the event's payload.
-group.on(EventWithPayload, (payload: string) => payload.toUpperCase());
 
 type Allowed = PlainEvent | EventWithPayload;
 const union = new EventBusRxJS<Allowed>();

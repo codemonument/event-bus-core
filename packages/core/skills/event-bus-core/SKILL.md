@@ -66,8 +66,9 @@ try {
 When changing a payload, follow class references to emitters and explicit
 registrations. Also check base-class listeners and `bus.subscribe`, which
 receives whole events. Use `on` or `once` for payloads. Register shared handlers
-separately unless future subclasses should match too. For joint cleanup use
-`new EventBusGroup(bus)`, `group.on(Type, handler)` and `group.unsubscribeAll()`.
+separately unless future subclasses should match too. For joint cleanup pass
+`{ signal: controller.signal }` to each registration and call `controller.abort()`.
+For block-scoped subscriptions use `using` when the runtime supports it.
 
 If a listener never fires, check for duplicate constructor copies or cloned
 objects. Validate external data and construct a local instance at the boundary.

@@ -9,7 +9,6 @@ for (const name of [
   "messagePortTransport",
   "EventBus",
   "defineEvent",
-  "EventBusGroup",
   "createChannel",
   "toAsyncIterable",
   "toReadableStream",

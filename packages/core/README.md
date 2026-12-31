@@ -44,8 +44,7 @@ bus.emit(new Closed());
 Use a unique second type argument (brand) to distinguish classes with identical payloads
 at compile time. At runtime, `on` and `once` use `instanceof` and include subclasses.
 `subscribe` receives every complete event. Each registration returns its own idempotent
-cleanup function. Use `new EventBusGroup(bus)` to manage multiple callbacks with
-`group.on(...)` and `group.unsubscribeAll()`.
+cleanup function.
 
 `bus.listenerCount()` and `channel.listenerCount()` return the total number of active
 registrations. Each registration counts separately, even for the same callback.
@@ -78,10 +77,18 @@ replace or redefine the event class’s `Symbol.hasInstance` or change its
 prototype to redirect matches. These mutations are unsupported and can cause
 missed deliveries. Normal subclassing is supported.
 
+## Migrating from EventBusGroup
+
+Core 3 removes `EventBusGroup`. Pass a shared signal to registrations and call
+`controller.abort()` instead of `group.unsubscribeAll()`. Create a new controller
+for each lifecycle.
+Replace `callbackContext` with an arrow function or a bound method. Handle local
+errors inside the callback or set `onListenerError` on the bus for shared handling.
+
 ## Cancelling subscriptions
 
 Pass `{ signal }` as the last argument to `channel.subscribe`, `bus.subscribe`,
-`bus.on`, `bus.once` or `group.on` to stop registrations together.
+`bus.on` or `bus.once` to stop registrations together.
 
 ```ts
 const controller = new AbortController();
@@ -95,10 +102,10 @@ controller.abort(); // Cancel any remaining registrations using this signal.
 An already aborted signal skips registration. Aborting silently skips listeners
 still waiting for their turn, including on queued events. Manual cleanup remains
 safe after abort. Cleanup detaches the abort handler, and `once` does so before
-calling the listener. Groups still use `unsubscribeAll()` for joint cleanup.
+calling the listener.
 
 Existing one-argument `Subscribable<T>` sources remain compatible. They may ignore
-options, so groups and stream adapters handle cancellation themselves.
+options, so stream adapters handle cancellation themselves.
 
 ## Stable event IDs
 

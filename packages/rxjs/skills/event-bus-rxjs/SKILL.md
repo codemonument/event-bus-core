@@ -61,8 +61,8 @@ might never arrive.
 ## Preserve legacy behavior
 
 When migrating Core 1.x code that relies on immediate nested dispatch or RxJS
-error reporting, import `EventBusRxJS` from the adapter and `BusEvent` and
-`EventBusGroup` from Core. Keep the compatibility bus's `emit` and `on$` calls.
+error reporting, import `EventBusRxJS` from the adapter and `BusEvent`
+from Core. Keep the compatibility bus's `emit` and `on$` calls.
 Its direct `subscribe(listener)` returns a cleanup function. Observable
 subscriptions return an RxJS Subscription. Before switching to a wrapped
 native bus, test the order of two listeners where the first emits another

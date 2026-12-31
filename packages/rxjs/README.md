@@ -43,8 +43,8 @@ RxJS Observables such as `on$(Type)`, use the usual RxJS subscription cleanup.
 ## Migrating from 1.x
 
 To preserve immediate nested emissions and RxJS error reporting, import
-`EventBusRxJS` from this package and keep importing `BusEvent` and
-`EventBusGroup` from Core. Existing `on$()`, `emit()`, `eventStream$`,
+`EventBusRxJS` from this package and keep importing `BusEvent` from Core.
+For joint cleanup, collect observable subscriptions with RxJS `Subscription.add()`. Existing `on$()`, `emit()`, `eventStream$`,
 `eventStreamAsObservable()` and `eventStreamAsAsyncIterable()` calls still work.
 
 ## Agent Skill
