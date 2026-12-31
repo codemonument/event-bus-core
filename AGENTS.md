@@ -8,3 +8,8 @@ Exclude Deno from coverage expectations during test audits.
 
 Keep JSR packaging, publishing and registry verification in scope. Use the
 existing Bun and Node.js tooling for these tasks.
+
+# Scripts
+
+Write all scripts and benchmarks in TypeScript (`.ts`). Only example files
+may use JavaScript (`.js` or `.mjs`).
