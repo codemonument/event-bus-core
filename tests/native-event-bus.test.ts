@@ -5,6 +5,23 @@ class Message extends BusEvent<string> {}
 class Reply extends Message {}
 class Closed extends BusEvent<void> {}
 
+it("counts active registrations across classes and removes once before its callback", () => {
+  const bus = new EventBus<Message | Closed>();
+  const counts: number[] = [];
+  const off = bus.subscribe(() => {});
+  const offClosed = bus.on(Closed, () => {});
+  const cancel = bus.once(Message, () => counts.push(bus.listenerCount()));
+  bus.emit(new Closed());
+  expect(bus.listenerCount()).toBe(3);
+  bus.emit(new Reply("hello"));
+  expect(counts).toEqual([2]);
+  cancel();
+  expect(bus.listenerCount()).toBe(2);
+  off();
+  offClosed();
+  expect(bus.listenerCount()).toBe(0);
+});
+
 it("filters by class and delivers raw events and payloads in registration order", () => {
   const bus = new EventBus<Message | Closed>();
   const seen: unknown[] = [];
@@ -52,11 +69,14 @@ it("supports independent group and async subscriptions", async () => {
   const listener = vi.fn();
   group.on(Message, listener);
   const reader = toAsyncIterable(bus)[Symbol.asyncIterator]();
+  expect(bus.listenerCount()).toBe(2);
   bus.emit(new Message("first"));
   group.unsubscribeAll();
+  expect(bus.listenerCount()).toBe(1);
   bus.emit(new Message("second"));
   expect(listener).toHaveBeenCalledExactlyOnceWith("first");
   expect((await reader.next()).value.payload).toBe("first");
   expect((await reader.next()).value.payload).toBe("second");
   await reader.return?.();
+  expect(bus.listenerCount()).toBe(0);
 });

@@ -47,6 +47,11 @@ at compile time. At runtime, `on` and `once` use `instanceof` and include subcla
 cleanup function. Use `new EventBusGroup(bus)` to manage multiple callbacks with
 `group.on(...)` and `group.unsubscribeAll()`.
 
+`bus.listenerCount()` and `channel.listenerCount()` return the total number of active
+registrations. Each registration counts separately, even for the same callback.
+The bus counts `on`, `once` and `subscribe` across all event classes. A `once`
+registration leaves the count before its callback runs.
+
 ## Cancelling subscriptions
 
 Pass `{ signal }` as the last argument to `channel.subscribe`, `bus.subscribe`,

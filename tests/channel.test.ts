@@ -58,13 +58,17 @@ describe("createChannel", () => {
   it("cleans up duplicate registrations independently and idempotently", () => {
     const channel = createChannel<number>();
     const listener = vi.fn();
+    expect(channel.listenerCount()).toBe(0);
     const first = channel.subscribe(listener);
     const second = channel.subscribe(listener);
+    expect(channel.listenerCount()).toBe(2);
     channel.emit(1);
     first();
     first();
+    expect(channel.listenerCount()).toBe(1);
     channel.emit(2);
     second();
+    expect(channel.listenerCount()).toBe(0);
     channel.emit(3);
     expect(listener.mock.calls).toEqual([[1], [1], [2]]);
   });

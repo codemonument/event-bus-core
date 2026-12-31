@@ -2,6 +2,8 @@ import type { Subscribable } from "./subscribable.ts";
 
 export interface Channel<T> extends Subscribable<T> {
   emit(value: T): void;
+  /** Count active registrations, including repeated subscriptions of the same callback. */
+  listenerCount(): number;
 }
 
 export interface ChannelOptions<T> {
@@ -29,6 +31,10 @@ export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
   }
 
   return {
+    listenerCount() {
+      return listeners.size;
+    },
+
     subscribe(listener, { signal } = {}) {
       if (signal?.aborted) return () => {};
 

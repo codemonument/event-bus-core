@@ -17,6 +17,11 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
     this.events.emit(event);
   }
 
+  /** Count all active on, once and subscribe registrations across event classes. */
+  listenerCount(): number {
+    return this.events.listenerCount();
+  }
+
   /** Receive full events, including their class and payload. */
   subscribe(listener: (event: Allowed) => void, options?: SubscribeOptions): Unsubscribe {
     return this.events.subscribe(listener, options);
