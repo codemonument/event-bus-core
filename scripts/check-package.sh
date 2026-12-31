@@ -9,7 +9,7 @@ mkdir -p "$package"
 archive=$(npm pack ./packages/core --silent --ignore-scripts --pack-destination "$consumer")
 tar -xzf "$consumer/$archive" -C "$package" --strip-components=1
 cp scripts/consumer.mts "$consumer/"
-tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$consumer/out" "$consumer/consumer.mts"
+tsc --ignoreConfig --strict --module NodeNext --target ES2022 --declaration --outDir "$consumer/out" "$consumer/consumer.mts"
 node "$consumer/out/consumer.mjs"
 
 # Install the optional adapter only after exercising the core in isolation.
@@ -22,3 +22,22 @@ cp scripts/consumer-rxjs.mts "$consumer/"
 tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$consumer/out" "$consumer/consumer-rxjs.mts"
 node "$consumer/out/consumer-rxjs.mjs"
 bun "$consumer/out/consumer-rxjs.mjs"
+
+transport="$consumer/node_modules/@codemonument/event-bus-transport"
+mkdir -p "$transport"
+archive=$(npm pack ./packages/transport --silent --ignore-scripts --pack-destination "$consumer")
+tar -xzf "$consumer/$archive" -C "$transport" --strip-components=1
+ln -s "$PWD/packages/transport/node_modules/@standard-schema" "$consumer/node_modules/@standard-schema"
+cp scripts/consumer-transport.mts "$consumer/"
+tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$consumer/out" "$consumer/consumer-transport.mts"
+node "$consumer/out/consumer-transport.mjs"
+node "$transport/examples/node-client.mjs"
+for file in client worker service-worker; do test -s "$transport/examples/$file.mjs"; done
+
+ln -s "$PWD/node_modules/zod" "$consumer/node_modules/zod"
+ln -s "$PWD/node_modules/@types" "$consumer/node_modules/@types"
+bun scripts/check-skills.mjs "$consumer"
+tsc --ignoreConfig --strict --types node --module NodeNext --target ES2022 --outDir "$consumer/out" "$consumer"/skill-*.mts
+for example in "$consumer"/out/skill-event-bus-transport-*.mjs; do
+  node "$example"
+done

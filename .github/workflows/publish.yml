@@ -2,7 +2,7 @@ name: Publish
 
 on:
   push:
-    tags: ["[0-9]*", "rxjs-[0-9]*"]
+    tags: ["[0-9]*", "rxjs-[0-9]*", "transport-[0-9]*"]
 
 jobs:
   publish:
@@ -28,6 +28,8 @@ jobs:
       - run: bun run test:bundle
       - run: bun run check:package
       - run: bun run test:playground
+      - if: steps.release.outputs.target == 'transport'
+        run: bunx playwright install --with-deps --only-shell chromium && bun run test:transport
       - run: npm publish --dry-run --access public
         working-directory: packages/${{ steps.release.outputs.target }}
       - run: bunx jsr publish

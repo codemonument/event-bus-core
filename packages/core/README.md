@@ -2,6 +2,19 @@
 
 Typed synchronous events for Node.js, Bun, Deno and browsers. The core has no runtime dependencies.
 
+## When to use Core
+
+Use a channel for a single stream of live values, a typed bus for related domain
+events, or an open bus for plugins that introduce their own events. Define each
+event alongside its producer and import the same class in consumers. Its references
+are searchable and distinct classes can share a name without colliding at runtime.
+
+Keep dispatch in one JavaScript runtime. Workers, tabs and network peers need a
+transport and an explicit message format. Structured cloning loses class identity.
+Recreate events with local constructors after validating incoming data. Treat
+`event.type` as a diagnostic name because minifiers can change it. Use a durable
+queue or log when consumers need retries or replay.
+
 ## Install
 
 ```sh
@@ -34,6 +47,11 @@ at compile time. At runtime, `on` and `once` use `instanceof` and include subcla
 cleanup function. Use `new EventBusGroup(bus)` to manage multiple callbacks with
 `group.on(...)` and `group.unsubscribeAll()`.
 
+`bus.listenerCount()` and `channel.listenerCount()` return the total number of active
+registrations. Each registration counts separately, even for the same callback.
+The bus counts `on`, `once` and `subscribe` across all event classes. A `once`
+registration leaves the count before its callback runs.
+
 ### Stable event types
 
 Keep the prototype chain of an emitted event unchanged until delivery finishes,
@@ -63,6 +81,60 @@ calling the listener. Groups still use `unsubscribeAll()` for joint cleanup.
 
 Existing one-argument `Subscribable<T>` sources remain compatible. They may ignore
 options, so groups and stream adapters handle cancellation themselves.
+
+## Stable event IDs
+
+Use `defineEvent` when you need a readable ID that survives class renames and
+minification. The same literal brands the event and discriminates unions.
+
+```ts
+import { defineEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Saved extends defineEvent("draft.saved")<string> {}
+class Closed extends defineEvent("draft.closed") {}
+
+const drafts = new EventBus<Saved | Closed>();
+drafts.subscribe(event => {
+  if (event.id === Saved.id) console.log(event.payload.toUpperCase());
+});
+drafts.emit(new Saved("abc"));
+drafts.emit(new Closed());
+```
+
+The payload defaults to `void`. Subclasses inherit the ID. Choose distinct IDs
+for unrelated events since TypeScript can accept matching IDs and payloads.
+Listeners still match by `instanceof`, even when IDs coincide. The diagnostic
+`event.type` remains the class name by default. An ID alone does not validate
+incoming data or restore a cloned instance.
+Use the optional `@codemonument/event-bus-transport` package for validated cross-runtime delivery.
+
+## Sharing handlers and extending a host
+
+Register the same function explicitly for each supported event. This keeps both
+subscriptions visible in reference searches and lets you remove them independently.
+
+```ts
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+
+type User = { id: string };
+class Created extends BusEvent<User, "users.created"> {}
+class Deleted extends BusEvent<User, "users.deleted"> {}
+
+const users = new EventBus<Created | Deleted>();
+const audit = (user: User) => console.log(user.id);
+const stopCreated = users.on(Created, audit);
+const stopDeleted = users.on(Deleted, audit);
+users.emit(new Created({ id: "42" }));
+stopCreated();
+stopDeleted();
+```
+
+For a plugin platform, the host can expose `new EventBus()` without enumerating
+every future event. Plugins still get typed payloads from `on(Created, audit)`.
+Share the constructor from a common module. Loading a second copy can break matching.
+
+Advanced use: register a base class when the handler should also receive **future**
+subclasses. When tracing an event, check base-class listeners and `subscribe` too.
 
 ## Dispatch
 
@@ -103,3 +175,35 @@ Each reader buffers up to `capacity` unread values (default 256). On overflow,
 `"error"` clears the buffer, unsubscribes and reports a RangeError.
 `"drop-oldest"` retains the newest values and `"drop-newest"` ignores incoming
 values until space is available. These policies cannot slow down the producer.
+
+
+## Testing listener failures
+
+A successful return from `emit` does not prove that every callback succeeded.
+Collect synchronous errors and assert **after** dispatch. Throwing inside the error
+handler is also isolated. Handle rejected promises separately in your async code.
+
+```ts
+import { deepStrictEqual } from "node:assert";
+import { BusEvent, EventBus } from "@codemonument/event-bus-core";
+
+class Saved extends BusEvent<string, "saved"> {}
+const errors: unknown[] = [];
+const seen: string[] = [];
+const bus = new EventBus<Saved>({ onListenerError: error => errors.push(error) });
+bus.on(Saved, id => seen.push(id));
+bus.emit(new Saved("42"));
+deepStrictEqual(errors, []);
+deepStrictEqual(seen, ["42"]);
+```
+
+## Agent Skill
+
+The npm package includes [event-bus-core](skills/event-bus-core/SKILL.md).
+From a project with this package installed, use [TanStack Intent](https://tanstack.com/intent/latest/docs/overview)
+to find and load the guidance for your installed version.
+
+```sh
+npx @tanstack/intent@0.5.7 list
+npx @tanstack/intent@0.5.7 load @codemonument/event-bus-core#event-bus-core
+```

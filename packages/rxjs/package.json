@@ -2,12 +2,16 @@
   "name": "@codemonument/event-bus-rxjs",
   "version": "1.0.0",
   "description": "RxJS adapters and the compatibility event bus for Event Bus Core.",
+  "keywords": [
+    "tanstack-intent"
+  ],
   "license": "MIT",
   "author": "Codemonument",
   "repository": "github:codemonument/event-bus-core",
   "files": [
     "dist",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "skills"
   ],
   "type": "module",
   "sideEffects": false,

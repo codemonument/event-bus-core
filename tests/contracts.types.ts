@@ -1,10 +1,11 @@
 import { withRxJS, toObservable } from "../packages/rxjs/mod.ts";
 import { EventBusRxJS } from "../packages/rxjs/mod.ts";
-// Checked by tsc in bun run check. Invalid calls must never run under Vitest.
+// Checked by vp check. Invalid calls must never run under Vitest.
 import type { Observable } from "rxjs";
 import { expectTypeOf } from "vite-plus/test";
 import {
   BusEvent,
+  defineEvent,
   EventBus,
   EventBusGroup,
   type EventualPayload,
@@ -116,3 +117,42 @@ expectTypeOf(toObservable(native)).toEqualTypeOf<Observable<Allowed>>();
 adapted.on$(StringEvent);
 // @ts-expect-error Equal payloads do not override the brand.
 withRxJS(nativeBranded).on$(Stopped);
+
+nativeBranded.on(Started, (payload) => expectTypeOf(payload).toEqualTypeOf<void>());
+nativeBranded.emit(new Started());
+// @ts-expect-error Identical payloads cannot bypass the allowed event brand.
+nativeBranded.emit(new Stopped());
+// @ts-expect-error Regular listeners must respect the same restriction as once.
+nativeBranded.on(Stopped, () => {});
+
+const pluginHost = new EventBus();
+pluginHost.emit(new Started());
+pluginHost.emit(new Stopped());
+pluginHost.on(EventWithPayload, (payload) => expectTypeOf(payload).toEqualTypeOf<DemoPayload>());
+// @ts-expect-error An open host still checks each listener against its event payload.
+pluginHost.on(EventWithPayload, (payload: number) => payload.toFixed());
+
+class DraftSaved extends defineEvent("draft.saved")<string> {}
+class DraftDeleted extends defineEvent("draft.deleted")<string> {}
+class DraftClosed extends defineEvent("draft.closed") {}
+const drafts = new EventBus<DraftSaved | DraftClosed>();
+expectTypeOf(DraftSaved.id).toEqualTypeOf<"draft.saved">();
+expectTypeOf(new DraftSaved("42").id).toEqualTypeOf<"draft.saved">();
+expectTypeOf<payloadOf<DraftSaved>>().toEqualTypeOf<string>();
+drafts.subscribe((event) => {
+  if (event.id === "draft.saved") expectTypeOf(event.payload).toEqualTypeOf<string>();
+  else expectTypeOf(event.payload).toEqualTypeOf<void>();
+});
+drafts.emit(new DraftClosed());
+new EventBus().on(DraftSaved, (value) => expectTypeOf(value).toEqualTypeOf<string>());
+expectTypeOf(withRxJS(drafts).on$(DraftSaved)).toEqualTypeOf<Observable<string>>();
+// @ts-expect-error A different ID excludes this event despite the matching payload.
+drafts.emit(new DraftDeleted("42"));
+// @ts-expect-error Only constructors from the union are allowed.
+drafts.on(DraftDeleted, () => {});
+// @ts-expect-error A payload is required.
+new DraftSaved();
+// @ts-expect-error Payload-less events cannot carry strings.
+new DraftClosed("42");
+// @ts-expect-error A widened string loses the discriminant.
+defineEvent("draft" as string);

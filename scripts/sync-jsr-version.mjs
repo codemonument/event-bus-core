@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 
 for (const [dir, config] of [
   ["core", "jsr.json"],
   ["rxjs", "deno.json"],
+  ["transport", "deno.json"],
 ]) {
   const path = `packages/${dir}/`;
   const pkg = JSON.parse(await readFile(path + "package.json", "utf8"));
@@ -12,10 +14,16 @@ for (const [dir, config] of [
     throw new Error(`Expected matching package names and a package.json version in ${path}`);
   }
   jsr.version = pkg.version;
-  if (dir === "rxjs") {
+  if (dir !== "core") {
     const core = "@codemonument/event-bus-core";
     jsr.imports[core] = `jsr:${core}@${pkg.peerDependencies[core]}`;
-    jsr.imports.rxjs = `npm:rxjs@${pkg.peerDependencies.rxjs}`;
+    const dependency = dir === "rxjs" ? "rxjs" : "@standard-schema/spec";
+    const range = pkg.peerDependencies[dependency] ?? pkg.dependencies[dependency];
+    jsr.imports[dependency] = `npm:${dependency}@${range}`;
   }
   await writeFile(path + config, JSON.stringify(jsr));
+  execFileSync("intent", ["maintainer", "validate", "skills", "--set-version", pkg.version], {
+    cwd: path,
+    stdio: "inherit",
+  });
 }
