@@ -19,7 +19,7 @@ for (const name of [
   const transport = ["createEventCodec", "withTransport", "messagePortTransport"].includes(name);
   const adapter = ["withRxJS", "toObservable", "EventBusRxJS"].includes(name);
   const entry = process.cwd() + "/consumer.mjs";
-  const [{ output }] = await build({
+  const result = await build({
     configFile: false,
     logLevel: "error",
     plugins: [
@@ -37,6 +37,8 @@ for (const name of [
       lib: { entry, formats: ["es"] },
     },
   });
+  assert.ok(Array.isArray(result));
+  const { output } = result[0];
   const chunks = output.filter((file) => file.type === "chunk");
   const modules = chunks.flatMap((chunk) => chunk.moduleIds);
   assert.ok(chunks.some((chunk) => chunk.exports.includes(name)));

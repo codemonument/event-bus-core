@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { it, expect } from "vite-plus/test";
-import { releaseState, jsrManifest } from "./release-state.mjs";
+import { releaseState, jsrManifest, type Metadata } from "./release-state.ts";
 
 const config = { name: "@codemonument/event-bus-core", version: "3.0.0" };
 const manifest = { "/mod.ts": { size: 7, checksum: "sha256-example" } };
 const integrity = "sha512-example";
-const registry = (jsr, npm) => async (url) => (url.startsWith("https://jsr.io/") ? jsr : npm);
+const registry = (jsr: Metadata, npm: Metadata) => async (url: string) =>
+  url.startsWith("https://jsr.io/") ? jsr : npm;
 
 it("resumes a partial release only when the published files match", async () => {
   expect(await releaseState(config, manifest, integrity, registry(null, null))).toEqual({

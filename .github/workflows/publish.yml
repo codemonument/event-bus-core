@@ -21,7 +21,7 @@ jobs:
           bun-version-file: package.json
       - name: Verify release versions
         id: release
-        run: node scripts/release-target.mjs >> "$GITHUB_OUTPUT"
+        run: node scripts/release-target.ts >> "$GITHUB_OUTPUT"
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run test
@@ -33,7 +33,7 @@ jobs:
       - name: Verify already published artifacts before retrying
         id: pending
         working-directory: packages/${{ steps.release.outputs.target }}
-        run: node ../../scripts/release-state.mjs ${{ steps.release.outputs.target == 'core' && 'jsr.json' || 'deno.json' }} >> "$GITHUB_OUTPUT"
+        run: node ../../scripts/release-state.ts ${{ steps.release.outputs.target == 'core' && 'jsr.json' || 'deno.json' }} >> "$GITHUB_OUTPUT"
       - if: steps.pending.outputs.npm == 'true'
         run: npm publish --dry-run --access public --ignore-scripts
         working-directory: packages/${{ steps.release.outputs.target }}

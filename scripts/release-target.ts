@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 const tag = process.env.GITHUB_REF_NAME;
 const target = ["rxjs", "transport"].find((name) => tag?.startsWith(name + "-")) ?? "core";
 const adapter = target !== "core";
-const load = async (name) => JSON.parse(await readFile(`packages/${target}/${name}.json`, "utf8"));
+const load = async (name: string) =>
+  JSON.parse(await readFile(`packages/${target}/${name}.json`, "utf8"));
 const pkg = await load("package");
 const jsr = await load(adapter ? "deno" : "jsr");
 const expected = adapter ? `${target}-${pkg.version}` : pkg.version;

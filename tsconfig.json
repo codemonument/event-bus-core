@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "strict": true,
+    "allowJs": true,
     "noEmit": true,
     "skipLibCheck": true,
     "paths": {
@@ -12,5 +13,13 @@
       "@codemonument/event-bus-rxjs": ["./packages/rxjs/mod.ts"]
     }
   },
-  "include": ["packages", "example", "playground", "tests", "vite.config.ts"]
+  "include": [
+    "packages",
+    "example",
+    "playground",
+    "tests",
+    "vite.config.ts",
+    "scripts/*.ts",
+    "benchmarks"
+  ]
 }

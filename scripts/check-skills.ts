@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { YAML } from "bun";
 
 const cwd = process.argv[2];
-const intent = (...args) => execFileSync("intent", args, { cwd, encoding: "utf8" });
-const { skills } = JSON.parse(intent("list", "--json"));
+const intent = (...args: string[]) => execFileSync("intent", args, { cwd, encoding: "utf8" });
+const { skills }: { skills: { use: string; packageVersion: string }[] } = JSON.parse(
+  intent("list", "--json"),
+);
 
 for (const name of ["event-bus-core", "event-bus-rxjs", "event-bus-transport"]) {
   const library = `@codemonument/${name}`;
@@ -29,7 +31,10 @@ for (const name of ["event-bus-core", "event-bus-rxjs", "event-bus-transport"]) 
   )) {
     assert.equal(Number(range), major, `Stale ${dependency} install guidance in ${name}`);
   }
-  const frontmatter = YAML.parse(markdown.split("---\n")[1]);
+  const frontmatter = YAML.parse(markdown.split("---\n")[1]) as {
+    name: string;
+    metadata: { library: string; library_version: string };
+  };
   assert.equal(frontmatter.name, name);
   assert.equal(frontmatter.metadata.library, library);
   assert.equal(frontmatter.metadata.library_version, version);

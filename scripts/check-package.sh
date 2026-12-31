@@ -36,7 +36,7 @@ for file in client worker service-worker; do test -s "$transport/examples/$file.
 
 ln -s "$PWD/node_modules/zod" "$consumer/node_modules/zod"
 ln -s "$PWD/node_modules/@types" "$consumer/node_modules/@types"
-bun scripts/check-skills.mjs "$consumer"
+bun scripts/check-skills.ts "$consumer"
 tsc --ignoreConfig --strict --types node --module NodeNext --target ES2022 --outDir "$consumer/out" "$consumer"/skill-*.mts
 for example in "$consumer"/out/skill-event-bus-transport-*.mjs; do
   node "$example"
@@ -62,4 +62,4 @@ for rxjs in 7.8.1 7.8.2; do
   tsc --ignoreConfig --strict --module NodeNext --target ES2022 --outDir "$target/out" "$target"/consumer*.mts
   for fixture in "$target"/out/consumer*.mjs; do node "$fixture"; done
 done
-node --expose-gc scripts/check-cancellation.mjs
+node --expose-gc scripts/check-cancellation.ts

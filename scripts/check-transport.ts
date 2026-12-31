@@ -50,26 +50,34 @@ try {
   await session.send("ServiceWorker.enable");
   await page.exposeFunction("stopWorkers", () => session.send("ServiceWorker.stopAllWorkers"));
   page.on("pageerror", (error) => console.error(error));
-  await page.goto(`http://127.0.0.1:${server.address().port}/packages/transport/examples/`);
-  const result = await page.evaluate(() =>
-    Promise.race([
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Worker timeout")), 10000)),
-      (async () => {
-        const {
-          exchangeWithServiceWorker,
-          exchangeWithWorker,
-          exchangeOverPorts,
-          exchangeOverBroadcast,
-        } = await import("./client.mjs");
-        const results = [
-          await exchangeWithWorker(),
-          await exchangeOverPorts(),
-          await exchangeOverBroadcast(crypto.randomUUID()),
-        ];
-        results.push(...(await exchangeWithServiceWorker(globalThis.stopWorkers)));
-        return results;
-      })(),
-    ]),
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  await page.goto(`http://127.0.0.1:${address.port}/packages/transport/examples/`);
+  const result = await page.evaluate(
+    (client) =>
+      Promise.race([
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Worker timeout")), 10000)),
+        (async () => {
+          const {
+            exchangeWithServiceWorker,
+            exchangeWithWorker,
+            exchangeOverPorts,
+            exchangeOverBroadcast,
+          } = (await import(client)) as typeof import("../packages/transport/examples/client.mjs");
+          const results = [
+            await exchangeWithWorker(),
+            await exchangeOverPorts(),
+            await exchangeOverBroadcast(crypto.randomUUID()),
+          ];
+          results.push(
+            ...(await exchangeWithServiceWorker(
+              (globalThis as typeof globalThis & { stopWorkers: () => Promise<void> }).stopWorkers,
+            )),
+          );
+          return results;
+        })(),
+      ]),
+    "./client.mjs",
   );
   assert.deepEqual(result, ["hello", "hello", "hello", "ready", "hello", "ready", "hello"]);
   console.log(
