@@ -21,7 +21,7 @@
     "test:bundle": "bun run build && node scripts/check-bundle.ts",
     "build": "vp pack",
     "check": "vp check",
-    "check:package": "bun run build && bash scripts/check-package.sh",
+    "check:package": "bun run build && bun scripts/check-package.ts",
     "test:playground": "bun run build && node playground/node/index.ts && bun playground/bun/index.ts",
     "test:transport": "bun run build && node scripts/check-transport.ts"
   },

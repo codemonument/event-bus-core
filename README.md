@@ -69,7 +69,7 @@ Use Bun and Node.js 24. After `bun install --frozen-lockfile`, run the same chec
 - `bun run test` runs the runtime tests with Vitest.
 - `bun run test:transport` exercises [live worker and IPC examples](packages/transport/examples), including a Chromium Service Worker restart. Install the browser once with `bunx playwright install --only-shell chromium`.
 - `bun run test:playground` runs the Node snapshot example and the Bun RxJS example against local builds.
-- `bun run check:package` builds and packs all three npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the RxJS consumer with Node and Bun and the transport consumer with Node. This requires Bash, npm and tar.
+- `bun run check:package` builds and packs all three npm packages, compiles consumer fixtures with `tsc` against the packed declarations, checks the core in isolation, then runs the RxJS consumer with Node and Bun and the transport consumer with Node. This requires npm and tar.
   It also installs the three tarballs with strict peers in ignored directories under `playground/.release/`, runs `npm ls` and exercises consumers with RxJS 7.8.1 and 7.8.2. The 7.8.1 case also checks the declarations with TypeScript 5.4.2.
   The same check runs `intent list --json` and `intent load` in the temporary consumer
   populated from the npm tarballs. It verifies the loaded files and package versions,
