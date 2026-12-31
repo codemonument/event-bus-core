@@ -4,7 +4,7 @@ description: Use when adding or refactoring typed events, managing listener life
 metadata:
   type: core
   library: "@codemonument/event-bus-core"
-  library_version: "3.0.0"
+  library_version: "3.0.1"
 ---
 
 # Event Bus Core

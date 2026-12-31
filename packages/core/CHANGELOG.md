@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1
+
+### Patch Changes
+
+- e4bd940: Keep the newest buffered snapshots with `drop-oldest` when readers change during a pending read, including readers created with `new ReadableStreamDefaultReader(stream)`.
+
 ## 3.0.0
 
 ### Major Changes

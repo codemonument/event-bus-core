@@ -1,6 +1,6 @@
 {
   "name": "@codemonument/event-bus-core",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Typed synchronous events, channels, async iterators and Web Streams.",
   "keywords": [
     "tanstack-intent"

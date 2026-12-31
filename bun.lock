@@ -20,7 +20,7 @@
     },
     "packages/core": {
       "name": "@codemonument/event-bus-core",
-      "version": "3.0.0",
+      "version": "3.0.1",
     },
     "packages/rxjs": {
       "name": "@codemonument/event-bus-rxjs",
