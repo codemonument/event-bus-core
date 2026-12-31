@@ -97,11 +97,33 @@ replace or redefine the event class’s `Symbol.hasInstance` or change its
 prototype to redirect matches. These mutations are unsupported and can cause
 missed deliveries. Normal subclassing is supported.
 
+## Automatic cleanup
+
+Core returns a callable `Subscription` from `bus.on`, `bus.once`, `bus.subscribe`
+and `channel.subscribe`. Call it to stop early or use `using` to stop
+when the enclosing block exits, including on return or error.
+
+```ts
+async function logDuring(job: () => Promise<void>) {
+  using messages = bus.on(Message, text => console.log(text));
+  await job();
+}
+```
+
+Await the work inside the scope so the listener stays active until it settles.
+For a dynamic number of registrations, use `using stack = new DisposableStack()`
+and `stack.use(bus.on(Message, handler))`. For a generic `Subscribable<T>` that
+returns a plain cleanup function, use `stack.defer(source.subscribe(handler))`.
+
+Automatic cleanup requires `Symbol.dispose` and native or transpiled `using`.
+The stack examples also require `DisposableStack`. In older runtimes, install
+the necessary polyfills before subscribing or call the cleanup function directly.
+
 ## Migrating from EventBusGroup
 
 Core 3 removes `EventBusGroup`. Pass a shared signal to registrations and call
 `controller.abort()` instead of `group.unsubscribeAll()`. Create a new controller
-for each lifecycle.
+for each lifecycle. For block-scoped work, use `using` or `DisposableStack` as above.
 Replace `callbackContext` with an arrow function or a bound method. Handle local
 errors inside the callback or set `onListenerError` on the bus for shared handling.
 

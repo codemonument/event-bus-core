@@ -25,6 +25,13 @@ if (
   throw new Error("Missing transport API");
 const { port1, port2 } = new MessageChannel();
 try {
+  {
+    using connection = new DisposableStack();
+    connection.defer(t.connect(messagePortTransport(port1)));
+    using saves = bus.on(Saved, () => {});
+    if (bus.listenerCount() !== 2) throw new Error("Missing scoped subscriptions");
+  }
+  if (bus.listenerCount() !== 0) throw new Error("Leaked scoped subscriptions");
   await checkEndpointContract(messagePortTransport(port1), messagePortTransport(port2));
 } finally {
   port1.close();

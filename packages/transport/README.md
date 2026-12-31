@@ -37,6 +37,30 @@ Call `attach` at each end. Register `bus.on(Saved, callback)` on the receiver
 before calling `bus.emit(new Saved("42"))` on the sender. Disconnect or abort,
 then close the port you own. See the [complete two-bus example](skills/event-bus-transport/SKILL.md).
 
+## Automatic cleanup during an async task
+
+With the `attach` helper above, keep the connection and the listener alive
+until the task settles. Both are released on return or error.
+
+```ts
+async function observeSaves(port: MessagePort, signal: AbortSignal, run: () => Promise<void>) {
+  using connection = new DisposableStack();
+  const { bus, disconnect } = attach(port, signal);
+  connection.defer(disconnect);
+  using saves = bus.on(Saved, id => console.log("Saved", id), { signal });
+  await run();
+}
+```
+
+The Core listener is disposed first. The stack then calls `disconnect()`.
+Use `defer` for plain cleanup functions from `transport.connect` and
+`transport.subscribe`. The caller still owns the port. Disconnecting cancels
+pending jobs, so await any required acknowledgement inside `run`.
+
+This example requires native or transpiled `using`, `Symbol.dispose` and
+`DisposableStack`. Without them, call the listener cleanup and `disconnect()`
+in a `finally` block.
+
 ## Runnable integrations
 
 The [examples directory](examples/README.md) ships with the package. It includes

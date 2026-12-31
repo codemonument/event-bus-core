@@ -10,6 +10,8 @@ import {
   type EventClass,
   type EventualPayload,
   type ReadonlyEventBus,
+  type Subscription,
+  type Subscribable,
   type Unsubscribe,
   type NewableBusEvent,
   type payloadOf,
@@ -155,7 +157,7 @@ expectTypeOf(
   view.subscribe((event) => {
     expectTypeOf(event).toEqualTypeOf<DraftSaved | DraftClosed>();
   }, options),
-).toEqualTypeOf<Unsubscribe>();
+).toEqualTypeOf<Subscription>();
 expectTypeOf(
   view.on(
     DraftSaved,
@@ -164,8 +166,8 @@ expectTypeOf(
     },
     options,
   ),
-).toEqualTypeOf<Unsubscribe>();
-expectTypeOf(view.once(DraftClosed, () => {}, options)).toEqualTypeOf<Unsubscribe>();
+).toEqualTypeOf<Subscription>();
+expectTypeOf(view.once(DraftClosed, () => {}, options)).toEqualTypeOf<Subscription>();
 expectTypeOf(withRxJS(view).eventStreamAsObservable()).toEqualTypeOf<
   Observable<DraftSaved | DraftClosed>
 >();
@@ -223,3 +225,8 @@ adaptive.on(EventWithPayload, (payload) => {
 adaptive.emit(plain);
 // @ts-expect-error Unknown routing modes are rejected.
 new EventBus({ routing: "indexed" });
+
+const simpleSource: Subscribable<number> = { subscribe: () => () => {} };
+expectTypeOf(simpleSource.subscribe(() => {})).toEqualTypeOf<Unsubscribe>();
+expectTypeOf<Subscription>().toExtend<Unsubscribe>();
+expectTypeOf<Unsubscribe>().not.toExtend<Subscription>();

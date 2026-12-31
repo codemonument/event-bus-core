@@ -1,6 +1,6 @@
 import { RoutingIndex } from "./routing-index.ts";
 import { createRoutedChannel, type ChannelOptions } from "../channel.ts";
-import type { Subscribable, SubscribeOptions, Unsubscribe } from "../subscribable.ts";
+import type { Subscribable, SubscribeOptions, Subscription } from "../subscribable.ts";
 import type { AnyBusEvent, EventClass } from "./bus-event.base.ts";
 
 /** Subscription-only view of a bus for consumers that should not emit events. */
@@ -37,7 +37,7 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
   }
 
   /** Receive full events, including their class and payload. */
-  subscribe(listener: (event: Allowed) => void, options?: SubscribeOptions): Unsubscribe {
+  subscribe(listener: (event: Allowed) => void, options?: SubscribeOptions): Subscription {
     return this.events.subscribe(listener, options);
   }
 
@@ -46,7 +46,7 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
     type: EventClass<E>,
     listener: (payload: E["payload"]) => void,
     options?: SubscribeOptions,
-  ): Unsubscribe {
+  ): Subscription {
     const match = (event: Allowed) => {
       if (event instanceof type) listener(event.payload);
     };
@@ -60,7 +60,7 @@ export class EventBus<Allowed extends AnyBusEvent = AnyBusEvent> implements Subs
     type: EventClass<E>,
     listener: (payload: E["payload"]) => void,
     options?: SubscribeOptions,
-  ): Unsubscribe {
+  ): Subscription {
     const off = this.on(
       type,
       (payload) => {

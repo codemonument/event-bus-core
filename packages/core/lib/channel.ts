@@ -1,7 +1,9 @@
 import type { RoutingIndex } from "./event-bus/routing-index.ts";
-import type { Subscribable, SubscribeOptions, Unsubscribe } from "./subscribable.ts";
+import type { Subscribable, SubscribeOptions, Subscription } from "./subscribable.ts";
+import { subscription } from "./subscription.ts";
 
 export interface Channel<T> extends Subscribable<T> {
+  subscribe(listener: (value: T) => void, options?: SubscribeOptions): Subscription;
   emit(value: T): void;
   /** Count active registrations, including repeated subscriptions of the same callback. */
   listenerCount(): number;
@@ -16,7 +18,7 @@ export function createChannel<T>(options: ChannelOptions<T> = {}): Channel<T> {
 }
 
 interface RoutedChannel<T> extends Channel<T> {
-  subscribe(listener: (value: T) => void, options?: SubscribeOptions, type?: object): Unsubscribe;
+  subscribe(listener: (value: T) => void, options?: SubscribeOptions, type?: object): Subscription;
 }
 
 /** Internal channel with an optional snapshot selector for EventBus. */
@@ -49,7 +51,7 @@ export function createRoutedChannel<T>(
     },
 
     subscribe(listener, { signal } = {}, type) {
-      if (signal?.aborted) return () => {};
+      if (signal?.aborted) return subscription(() => {});
 
       // Each registration has its own identity, even for the same listener.
       const registration = (value: T) => listener(value);
@@ -61,7 +63,7 @@ export function createRoutedChannel<T>(
         signal?.removeEventListener("abort", off);
       }
       signal?.addEventListener("abort", off, { once: true });
-      return off;
+      return subscription(off);
     },
 
     emit(value) {
