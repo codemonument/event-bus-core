@@ -32,7 +32,13 @@ jobs:
         run: bunx playwright install --with-deps --only-shell chromium && bun run test:transport
       - run: npm publish --dry-run --access public
         working-directory: packages/${{ steps.release.outputs.target }}
-      - run: bunx jsr publish
+      - name: Verify already published artifacts before retrying
+        id: pending
         working-directory: packages/${{ steps.release.outputs.target }}
-      - run: npm publish --access public
+        run: node ../../scripts/release-state.mjs ${{ steps.release.outputs.target == 'core' && 'jsr.json' || 'deno.json' }} >> "$GITHUB_OUTPUT"
+      - if: steps.pending.outputs.jsr == 'true'
+        run: bunx jsr publish
+        working-directory: packages/${{ steps.release.outputs.target }}
+      - if: steps.pending.outputs.npm == 'true'
+        run: npm publish --access public --ignore-scripts
         working-directory: packages/${{ steps.release.outputs.target }}
