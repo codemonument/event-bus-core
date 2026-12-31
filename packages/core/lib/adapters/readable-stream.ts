@@ -12,7 +12,21 @@ export function toReadableStream<T>(
   let waiting = false;
   let stop: Unsubscribe;
 
-  const stream: ReadableStream<T> = new ReadableStream<T>(
+  // A new lock does not imply a new read. Discard demand from the previous
+  // reader only after the new reader successfully acquires the lock.
+  class SnapshotStream extends ReadableStream<T> {
+    override getReader(options: { mode: "byob" }): ReadableStreamBYOBReader;
+    override getReader(): ReadableStreamDefaultReader<T>;
+    override getReader(options?: ReadableStreamGetReaderOptions): ReadableStreamReader<T>;
+    override getReader(options?: ReadableStreamGetReaderOptions) {
+      const reader = super.getReader(options);
+      waiting = false;
+      return reader;
+    }
+  }
+
+  const Stream = buffer ? SnapshotStream : ReadableStream<T>;
+  const stream: ReadableStream<T> = new Stream(
     {
       start(controller) {
         stop = subscribe(

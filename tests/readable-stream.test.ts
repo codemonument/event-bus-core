@@ -98,20 +98,24 @@ describe("toReadableStream", () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps drop-oldest bounded when a pending reader releases its lock", async () => {
-    const { source, emit } = makeSource<number>();
-    const stream = toReadableStream(source, { capacity: 1, overflow: "drop-oldest" });
-    const first = stream.getReader();
-    const pending = first.read();
-    await Promise.resolve();
-    first.releaseLock();
-    await expect(pending).rejects.toBeInstanceOf(TypeError);
-    emit(1);
-    emit(2);
-    const second = stream.getReader();
-    expect((await second.read()).value).toBe(2);
-    await second.cancel();
-  });
+  it.each(["before", "after"])(
+    "keeps drop-oldest bounded when a new reader takes the lock %s the burst",
+    async (when) => {
+      const { source, emit } = makeSource<number>();
+      const stream = toReadableStream(source, { capacity: 1, overflow: "drop-oldest" });
+      const first = stream.getReader();
+      const pending = first.read();
+      await Promise.resolve();
+      first.releaseLock();
+      await expect(pending).rejects.toBeInstanceOf(TypeError);
+      const early = when === "before" ? stream.getReader() : undefined;
+      emit(1);
+      emit(2);
+      const second = early ?? stream.getReader();
+      expect((await second.read()).value).toBe(2);
+      await second.cancel();
+    },
+  );
 
   it("skips subscription for an already aborted signal", async () => {
     const { source } = makeSource<number>();

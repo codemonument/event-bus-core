@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { once } from "node:events";
+import { on, once } from "node:events";
 import { chromium } from "playwright";
 import {
   exchangeWithThread,
@@ -48,9 +48,33 @@ try {
   const page = await browser.newPage();
   const session = await page.context().newCDPSession(page);
   await session.send("ServiceWorker.enable");
-  await page.exposeFunction("stopWorkers", () => session.send("ServiceWorker.stopAllWorkers"));
   page.on("pageerror", (error) => console.error(error));
   await page.goto(`http://127.0.0.1:${server.address().port}/packages/transport/examples/`);
+  const scriptURL = new URL("./service-worker.mjs", page.url()).href;
+  await using updates = on(session, "ServiceWorker.workerVersionUpdated");
+  async function waitForWorker(state, versionId) {
+    for (;;) {
+      const [{ versions }] = (await updates.next()).value;
+      const match = versions.find(
+        (worker) =>
+          worker.scriptURL === scriptURL &&
+          worker.status === "activated" &&
+          worker.runningStatus === state &&
+          (versionId === undefined || worker.versionId === versionId),
+      );
+      if (match) return match.versionId;
+    }
+  }
+  let version;
+  await page.exposeFunction("stopWorkers", async () => {
+    version = await waitForWorker("running");
+    await session.send("ServiceWorker.stopAllWorkers");
+    await waitForWorker("stopped", version);
+  });
+  await page.exposeFunction("waitForRestart", () => {
+    assert.ok(version, "Service worker stop was never requested");
+    return waitForWorker("running", version);
+  });
   const result = await page.evaluate(() =>
     Promise.race([
       new Promise((_, reject) => setTimeout(() => reject(new Error("Worker timeout")), 10000)),
@@ -67,6 +91,7 @@ try {
           await exchangeOverBroadcast(crypto.randomUUID()),
         ];
         results.push(...(await exchangeWithServiceWorker(globalThis.stopWorkers)));
+        await globalThis.waitForRestart();
         return results;
       })(),
     ]),

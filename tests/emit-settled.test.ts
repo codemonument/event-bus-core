@@ -28,12 +28,11 @@ it.each(["linear", "adaptive"] as const)(
           release = resolve;
         }),
     );
-    bus.handleTyped(Double, (n) => {
-      release(n);
-      return n * 2;
-    });
+    bus.handleTyped(Double, (n) => n * 2);
     const pending = bus.emitSettled(new Double(3));
     expect(observe).toHaveBeenCalledWith(3);
+    // Finish the first handler only after the second has returned.
+    release(3);
     expect(await pending).toEqual([
       { status: "fulfilled", value: 3 },
       { status: "fulfilled", value: 6 },

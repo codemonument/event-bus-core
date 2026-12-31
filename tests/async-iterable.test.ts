@@ -6,22 +6,18 @@ class Update extends BusEvent<number> {}
 
 describe("EventBusRxJS async iteration", () => {
   it("keeps the second event while the reader processes the first", async () => {
-    vi.useFakeTimers();
     const bus = new EventBusRxJS<Update>();
     const reader = bus.eventStreamAsAsyncIterable()[Symbol.asyncIterator]();
     try {
       const first = reader.next();
       bus.emit(new Update(1));
       bus.emit(new Update(2));
-      await vi.runAllTimersAsync();
       expect((await first).value.payload).toBe(1);
 
       const second = reader.next();
       bus.emit(new Update(3)); // Sentinel to detect a missed update without timing out.
-      await vi.runAllTimersAsync();
       expect((await second).value.payload).toBe(2);
     } finally {
-      vi.useRealTimers();
       await reader.return?.();
     }
   });
