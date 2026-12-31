@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { once } from "node:events";
+import { on, once } from "node:events";
 import { chromium } from "playwright";
 import {
   exchangeWithThread,
@@ -48,11 +48,40 @@ try {
   const page = await browser.newPage();
   const session = await page.context().newCDPSession(page);
   await session.send("ServiceWorker.enable");
-  await page.exposeFunction("stopWorkers", () => session.send("ServiceWorker.stopAllWorkers"));
   page.on("pageerror", (error) => console.error(error));
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   await page.goto(`http://127.0.0.1:${address.port}/packages/transport/examples/`);
+  const scriptURL = new URL("./service-worker.mjs", page.url()).href;
+  await using updates = on(
+    session as unknown as import("node:events").EventEmitter,
+    "ServiceWorker.workerVersionUpdated",
+  );
+  async function waitForWorker(state: "running" | "stopped", versionId?: string): Promise<string> {
+    for (;;) {
+      const update = await updates.next();
+      assert.ok(!update.done);
+      const [{ versions }] = update.value;
+      const match = versions.find(
+        (worker: { scriptURL: string; status: string; runningStatus: string; versionId: string }) =>
+          worker.scriptURL === scriptURL &&
+          worker.status === "activated" &&
+          worker.runningStatus === state &&
+          (versionId === undefined || worker.versionId === versionId),
+      );
+      if (match) return match.versionId;
+    }
+  }
+  let version: string | undefined;
+  await page.exposeFunction("stopWorkers", async () => {
+    version = await waitForWorker("running");
+    await session.send("ServiceWorker.stopAllWorkers");
+    await waitForWorker("stopped", version);
+  });
+  await page.exposeFunction("waitForRestart", () => {
+    assert.ok(version, "Service worker stop was never requested");
+    return waitForWorker("running", version);
+  });
   const result = await page.evaluate(
     (client) =>
       Promise.race([
@@ -69,11 +98,12 @@ try {
             await exchangeOverPorts(),
             await exchangeOverBroadcast(crypto.randomUUID()),
           ];
-          results.push(
-            ...(await exchangeWithServiceWorker(
-              (globalThis as typeof globalThis & { stopWorkers: () => Promise<void> }).stopWorkers,
-            )),
-          );
+          const hooks = globalThis as typeof globalThis & {
+            stopWorkers: () => Promise<void>;
+            waitForRestart: () => Promise<string>;
+          };
+          results.push(...(await exchangeWithServiceWorker(hooks.stopWorkers)));
+          await hooks.waitForRestart();
           return results;
         })(),
       ]),

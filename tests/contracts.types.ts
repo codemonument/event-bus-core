@@ -260,7 +260,7 @@ const _narrowResult: BusEvent<number, "calculate", number> = new (class extends 
 // @ts-expect-error The allowed event union also applies to emitSettled.
 void typed.emitSettled(plain);
 // @ts-expect-error Read-only views cannot dispatch.
-view.emitSettled(plain);
+void view.emitSettled(new DraftClosed());
 
 typed.on(Calculate, (n) => n.toFixed());
 typed.once(Valid, () => {});

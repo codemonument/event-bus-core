@@ -98,19 +98,71 @@ describe("toReadableStream", () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps drop-oldest bounded when a pending reader releases its lock", async () => {
-    const { source, emit } = makeSource<number>();
-    const stream = toReadableStream(source, { capacity: 1, overflow: "drop-oldest" });
-    const first = stream.getReader();
-    const pending = first.read();
-    await Promise.resolve();
-    first.releaseLock();
-    await expect(pending).rejects.toBeInstanceOf(TypeError);
-    emit(1);
-    emit(2);
-    const second = stream.getReader();
-    expect((await second.read()).value).toBe(2);
-    await second.cancel();
+  it.each([
+    ["getReader", "before"],
+    ["constructor", "before"],
+    ["getReader", "after"],
+  ])(
+    "keeps drop-oldest bounded when %s acquires the next lock %s the burst",
+    async (method, when) => {
+      const { source, emit } = makeSource<number>();
+      const stream = toReadableStream(source, { capacity: 1, overflow: "drop-oldest" });
+      const first = stream.getReader();
+      const pending = first.read();
+      await Promise.resolve();
+      first.releaseLock();
+      const acquire = () =>
+        method === "constructor" ? new ReadableStreamDefaultReader(stream) : stream.getReader();
+      const early = when === "before" ? acquire() : undefined;
+      emit(1);
+      await expect(pending).rejects.toBeInstanceOf(TypeError);
+      emit(2);
+      const second = early ?? acquire();
+      expect((await second.read()).value).toBe(2);
+      await second.cancel();
+    },
+  );
+
+  it.each([false, true])(
+    "keeps the newest snapshots across direct reader changes (prior delivery: %s)",
+    async (priorDelivery) => {
+      const { source, emit } = makeSource<number>();
+      const stream = toReadableStream(source, { capacity: 2, overflow: "drop-oldest" });
+      const first = new ReadableStreamDefaultReader(stream);
+      if (priorDelivery) {
+        emit(0);
+        expect((await first.read()).value).toBe(0);
+      }
+      const pending = first.read();
+      await Promise.resolve();
+      first.releaseLock();
+      await expect(pending).rejects.toBeInstanceOf(TypeError);
+      const second = new ReadableStreamDefaultReader(stream);
+      emit(1);
+      await Promise.resolve();
+      emit(2);
+      emit(3);
+      expect([(await second.read()).value, (await second.read()).value]).toEqual([2, 3]);
+      await second.cancel();
+    },
+  );
+
+  it.each(["cancel", "abort"])("releases an empty drop-oldest stream on %s", async (action) => {
+    const { source, stop } = makeSource<number>();
+    const controller = new AbortController();
+    const reader = toReadableStream(source, {
+      overflow: "drop-oldest",
+      signal: controller.signal,
+    }).getReader();
+    const pending = reader.read();
+    if (action === "abort") {
+      controller.abort();
+      await expect(pending).rejects.toBe(controller.signal.reason);
+    } else {
+      await reader.cancel();
+      expect((await pending).done).toBe(true);
+    }
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   it("skips subscription for an already aborted signal", async () => {

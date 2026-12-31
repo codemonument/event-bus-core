@@ -9,24 +9,34 @@ export function toReadableStream<T>(
   const { capacity, overflow, subscribe } = prepareSubscription(source, options);
   // Only drop-oldest needs a custom queue. Web Streams cannot evict an enqueued chunk.
   const buffer: T[] | undefined = overflow === "drop-oldest" ? [] : undefined;
-  let waiting = false;
   let stop: Unsubscribe;
+  let wake: (() => void) | undefined;
 
-  const stream: ReadableStream<T> = new ReadableStream<T>(
+  // Keep start or the last pull pending while the buffer is empty. When
+  // data arrives, the stream rechecks demand before calling pull again.
+  // A read abandoned via releaseLock() can never reserve a stale chunk.
+  function waitForSnapshot() {
+    if (buffer && !buffer.length) {
+      return new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+    }
+  }
+
+  return new ReadableStream<T>(
     {
       start(controller) {
+        const started = waitForSnapshot();
         stop = subscribe(
           (value, fail) => {
             if (buffer) {
-              // releaseLock() can discard a pending read without cancelling the stream.
-              const deliver = waiting && stream.locked;
-              waiting = false;
-              if (!deliver) {
-                if (buffer.length === capacity) buffer.shift();
-                buffer.push(value);
-                return;
-              }
-            } else if (controller.desiredSize === 0) {
+              if (buffer.length === capacity) buffer.shift();
+              buffer.push(value);
+              wake?.();
+              wake = undefined;
+              return;
+            }
+            if (controller.desiredSize === 0) {
               if (overflow === "error") {
                 fail({ reason: new RangeError(`Stream capacity of ${capacity} exceeded`) });
               }
@@ -35,15 +45,18 @@ export function toReadableStream<T>(
             controller.enqueue(value);
           },
           (error) => {
+            wake?.();
+            wake = undefined;
             if (buffer) buffer.length = 0;
             if (error) controller.error(error.reason);
           },
         );
+        return started;
       },
       pull(controller) {
         if (!buffer) return;
-        if (buffer.length) controller.enqueue(buffer.shift()!);
-        else waiting = true;
+        controller.enqueue(buffer.shift()!);
+        return waitForSnapshot();
       },
       cancel() {
         stop();
@@ -51,5 +64,4 @@ export function toReadableStream<T>(
     },
     { highWaterMark: buffer ? 0 : capacity },
   );
-  return stream;
 }

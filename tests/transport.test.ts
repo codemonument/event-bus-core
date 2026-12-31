@@ -1,4 +1,5 @@
 import { getEventListeners } from "node:events";
+import { setImmediate } from "node:timers/promises";
 import { describe, it, expect, vi } from "vite-plus/test";
 import { defineEvent, EventBus, BusEvent } from "@codemonument/event-bus-core";
 import { z } from "zod";
@@ -124,6 +125,25 @@ describe("transport", () => {
     },
   );
 
+  it("receives only from the input link and sends only to the output link", async () => {
+    const bus = new EventBus();
+    const transport = withTransport(bus, codec);
+    const input = pair();
+    const output = pair();
+    const subscribe = vi.spyOn(output.endpoint, "subscribe");
+    transport.connect(input.endpoint, { direction: "receive" });
+    transport.connect(output.endpoint, { direction: "send" });
+    bus.emit(new Saved("local"));
+    const received = new Promise<string>((resolve) => bus.once(Saved, resolve));
+    output.deliver({ id: "saved", payload: "unexpected" });
+    input.deliver(msg);
+    expect(await received).toBe("ok");
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(input.sends).toEqual([]);
+    expect(output.sends).toEqual([{ id: "saved", payload: "local" }, msg]);
+    transport.dispose();
+  });
+
   it("isolates echoes per connection and forwards nested local events", async () => {
     const bus = new EventBus();
     const transport = withTransport(bus, codec);
@@ -193,7 +213,7 @@ describe("transport", () => {
     expect(link.sends).toEqual([]);
     expect(link.off).toHaveBeenCalledOnce();
   });
-  it("continues after send failure, respects capacity and cancels queued sends", async () => {
+  it("continues after send failure and rejects the newest send on overflow", async () => {
     const bus = new EventBus();
     const onError = vi.fn();
     const t = withTransport(bus, codec, { onError, capacity: 2 });
@@ -202,13 +222,31 @@ describe("transport", () => {
     const stop = t.connect({ ...endpoint, send }, { direction: "send" });
     for (let i = 0; i < 3; i++) bus.emit(new Saved(String(i)));
     expect(send).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(send.mock.calls).toEqual([
+        [{ id: "saved", payload: "0" }],
+        [{ id: "saved", payload: "1" }],
+      ]),
+    );
     expect(onError.mock.calls.map(([e]) => e.code)).toEqual(["QUEUE_OVERFLOW", "SEND_FAILED"]);
-    bus.emit(new Closed());
-    bus.emit(new Closed());
     stop();
-    await Promise.resolve();
-    expect(send).toHaveBeenCalledTimes(3);
+  });
+  it("cancels queued sends when disconnected during an active send", async () => {
+    const bus = new EventBus();
+    let release!: () => void;
+    const active = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const send = vi.fn(() => active);
+    const stop = withTransport(bus, codec).connect({ ...pair().endpoint, send });
+    bus.emit(new Saved("active"));
+    bus.emit(new Saved("queued"));
+    expect(send).toHaveBeenCalledExactlyOnceWith({ id: "saved", payload: "active" });
+    stop();
+    release();
+    // Let all promise reactions from the active send drain before checking for another send.
+    await setImmediate();
+    expect(send).toHaveBeenCalledTimes(1);
   });
   it("rolls back setup failures and skips aborted links", () => {
     const bus = new EventBus(),
@@ -226,8 +264,9 @@ describe("transport", () => {
   });
   it("checks port and broadcast endpoints in both directions", async () => {
     const { port1, port2 } = new MessageChannel();
-    const a = new BroadcastChannel("transport-test"),
-      b = new BroadcastChannel("transport-test");
+    const name = crypto.randomUUID();
+    const a = new BroadcastChannel(name),
+      b = new BroadcastChannel(name);
     try {
       await checkEndpointContract(messagePortTransport(port1), messagePortTransport(port2));
       await checkEndpointContract(broadcastChannelTransport(a), broadcastChannelTransport(b));
