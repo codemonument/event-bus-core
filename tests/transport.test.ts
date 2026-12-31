@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { describe, it, expect, vi } from "vite-plus/test";
 import { defineEvent, EventBus, BusEvent } from "@codemonument/event-bus-core";
 import { z } from "zod";
@@ -367,4 +368,62 @@ describe("codec results", () => {
       error: { code: "UNKNOWN_EVENT_ID" },
     });
   });
+});
+
+it("releases the shared signal after connection-only use", () => {
+  const { signal } = new AbortController();
+  for (let i = 0; i < 20; i++) {
+    const t = withTransport(new EventBus(), codec, { signal });
+    expect(getEventListeners(signal, "abort")).toHaveLength(0);
+    t.connect(pair().endpoint)();
+    expect(getEventListeners(signal, "abort")).toHaveLength(0);
+  }
+});
+
+it("disposes all connections, manual subscriptions and queued receives permanently", async () => {
+  const { signal } = new AbortController();
+  const bus = new EventBus();
+  const observe = vi.fn();
+  bus.on(Saved, observe);
+  const t = withTransport(bus, codec, { signal });
+  const a = pair(),
+    b = pair();
+  const disconnect = t.connect(a.endpoint);
+  t.connect(b.endpoint);
+  const off = t.subscribe(vi.fn());
+  const pending = [t.receive(msg), t.receive(msg)];
+  a.deliver(msg);
+  t.dispose();
+  t.dispose();
+  disconnect();
+  off();
+  t.connect(a.endpoint);
+  t.subscribe(vi.fn());
+  await Promise.all([...pending, t.receive(msg)]);
+  expect(observe).not.toHaveBeenCalled();
+  expect(a.off).toHaveBeenCalledOnce();
+  expect(b.off).toHaveBeenCalledOnce();
+  expect(bus.listenerCount()).toBe(1);
+  expect(getEventListeners(signal, "abort")).toHaveLength(0);
+});
+
+it("isolates rejected transport reporters and continues receiving", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const bus = new EventBus();
+    const seen = vi.fn();
+    bus.on(Saved, seen);
+    const t = withTransport(bus, codec, {
+      onError: async () => {
+        throw new Error("report");
+      },
+    });
+    await t.receive(null);
+    await t.receive(msg);
+    expect(seen).toHaveBeenCalledWith("ok");
+    expect(log).toHaveBeenCalledOnce();
+    t.dispose();
+  } finally {
+    log.mockRestore();
+  }
 });

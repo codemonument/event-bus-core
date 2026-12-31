@@ -37,3 +37,5 @@ try {
   port1.close();
   port2.close();
 }
+t.dispose();
+t.dispose();

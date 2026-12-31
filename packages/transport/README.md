@@ -4,7 +4,7 @@ Exchange live events between JavaScript runtimes. Each side validates messages a
 constructs its own class instances, preserving local `instanceof` and base listeners.
 
 ```sh
-npm install @codemonument/event-bus-core @codemonument/event-bus-transport
+npm install @codemonument/event-bus-core@^3 @codemonument/event-bus-transport@^3
 ```
 
 Use a Standard Schema V1 implementation you already have or pass a type guard.
@@ -106,6 +106,9 @@ continue reporting failures through `onError`.
   `connect(endpoint, options?)` returns an idempotent disconnect function.
   Use `direction: "send"`, `"receive"` or `"both"` (default). Use separate codecs and
   one-way links for asymmetric permissions. Authenticate peers in the application.
+- Call `transport.dispose()` to permanently disconnect all links, clear pending queues
+  and stop manual I/O. Repeated disposal is safe. Later calls do nothing. Active
+  sends may finish. Close the underlying ports or workers you own separately.
 - For manual I/O, `transport.subscribe(send, options?)` returns unsubscribe.
   `await transport.receive(raw)` settles after dispatch, rejection reported through
   `onError`, or cancellation. Use codec methods directly for throwable errors.

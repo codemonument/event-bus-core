@@ -22,6 +22,8 @@ export interface ConnectionOptions extends TransportOptions {
   direction?: "send" | "receive" | "both";
 }
 export interface Transport {
+  /** Permanently stop all connections and manual I/O. Safe to repeat. */
+  dispose(): void;
   connect(endpoint: TransportEndpoint, options?: ConnectionOptions): Unsubscribe;
   subscribe(send: TransportEndpoint["send"], options?: TransportOptions): Unsubscribe;
   receive(message: unknown): Promise<void>;
@@ -29,10 +31,17 @@ export interface Transport {
 
 function reporter(handler: TransportOptions["onError"]) {
   return (error: TransportError) => {
+    function fallback(cause: unknown) {
+      try {
+        console.error("Transport error handler failed", cause, error);
+      } catch {
+        // Reporting must not break the queue.
+      }
+    }
     try {
-      (handler ?? console.error)(error);
+      void Promise.resolve((handler ?? console.error)(error)).catch(fallback);
     } catch (cause) {
-      console.error("Transport error handler failed", cause);
+      fallback(cause);
     }
   };
 }
@@ -78,6 +87,8 @@ export function withTransport<A extends AnyBusEvent, E extends A>(
   codec: EventCodec<E>,
   defaults: TransportOptions = {},
 ): Transport {
+  let disposed = false;
+  const stops = new Set<Unsubscribe>();
   function scope(options: TransportOptions = {}) {
     const capacity = options.capacity ?? defaults.capacity ?? 256;
     const report = reporter(options.onError ?? defaults.onError);
@@ -88,10 +99,12 @@ export function withTransport<A extends AnyBusEvent, E extends A>(
     const signals = new Set([options.signal, defaults.signal]);
     function stop() {
       if (signal.aborted) return;
+      stops.delete(stop);
       for (const source of signals) source?.removeEventListener("abort", stop);
       controller.abort();
       incoming.clear();
     }
+    stops.add(stop);
     for (const source of signals) {
       if (source?.aborted) {
         stop();
@@ -167,11 +180,23 @@ export function withTransport<A extends AnyBusEvent, E extends A>(
     }
     return { signal, stop, receive, subscribe, report };
   }
-  const manual = scope();
+  let manual: ReturnType<typeof scope> | undefined;
   return {
-    receive: manual.receive,
-    subscribe: manual.subscribe,
+    dispose() {
+      disposed = true;
+      for (const stop of stops) stop();
+      manual = undefined;
+    },
+    receive(message) {
+      if (disposed) return Promise.resolve();
+      return (manual ??= scope()).receive(message);
+    },
+    subscribe(send, options) {
+      if (disposed || options?.signal?.aborted) return () => {};
+      return (manual ??= scope()).subscribe(send, options);
+    },
     connect(endpoint, options = {}) {
+      if (disposed) return () => {};
       const link = scope(options);
       if (link.signal.aborted) return link.stop;
       try {

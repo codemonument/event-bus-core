@@ -9,6 +9,10 @@ metadata:
 
 # Event Bus Transport
 
+Use Transport 3 with `@codemonument/event-bus-core@^3`. Call `transport.dispose()`
+to stop every link and manual subscription permanently. Disconnect individual links
+when other links should remain active. Close owned resources separately.
+
 Use Core alone for local events. At a runtime boundary, share stable IDs and import
 the local event classes used by the receiving bus. Register only the classes the
 peer may send or receive. Check the sender before handing data to the codec.
